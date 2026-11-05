@@ -333,17 +333,21 @@ async function refresh(opts = {}) {
 		S.online = "ok";
 		renderAll();
 	} catch (err) {
-		if (String(err?.message) === "__offline__") {
+		const m = String(err?.message || "");
+		if (m === "__offline__") {
 			S.online = "offline";
-			renderDot();
 			renderOfflineCard();
 		} else {
 			S.online = "error";
-			renderDot();
 			const friendly = friendlyError(err);
-			if (friendly === null) renderOfflineCard();
-			else showStatus(friendly || err?.message || err, "error");
+			if (friendly === null) {
+				renderOfflineCard();
+			} else {
+				showStatus(friendly || m || err, "error");
+				if (err instanceof ApiError && /token|令牌/i.test(m)) S.view = "settings"; // 首次 403：直接打开设置页，方便粘贴令牌
+			}
 		}
+		renderAll(); // 失败也要把外壳（标题/按钮/页签/设置入口）渲染出来，避免死锁
 	} finally {
 		S.busy = false;
 	}
@@ -1061,7 +1065,7 @@ async function boot() {
 		});
 	}
 
-	renderDot();
+	renderAll(); // 先把外壳文案渲染到位，再去连后端（连不上也能进设置页）
 	await refresh({ force: true });
 }
 
