@@ -32,7 +32,29 @@
 	--mm-warn: #b45309;
 }
 
+/* 强制暗色主题（设置页选「暗色」时生效；「跟随」时由宿主注入的 --color-* 接管） */
+html[data-theme="dark"] {
+	--mm-bg-app: #101013;
+	--mm-bg-panel: #1a1a1e;
+	--mm-bg-input: #1f1f24;
+	--mm-bg-muted: #232329;
+	--mm-bg-hover: #2b2b32;
+	--mm-text-1: #e6e6ea;
+	--mm-text-2: #b9b9c1;
+	--mm-text-3: #8f8f98;
+	--mm-text-faint: #6d6d76;
+	--mm-border: rgba(235, 235, 240, 0.16);
+	--mm-border-subtle: rgba(235, 235, 240, 0.11);
+	--mm-accent: #e6e6ea;
+	--mm-accent-soft: #2f2f37;
+	--mm-danger: #f0736a;
+	--mm-success: #4ac67f;
+	--mm-warn: #e0a458;
+}
+
 * { box-sizing: border-box; }
+/* hidden 属性必须能盖过任何 display 类规则（页签互斥的关键） */
+[hidden] { display: none !important; }
 body { margin: 0; background: var(--mm-bg-app); color: var(--mm-text-1); font-family: var(--mm-sans); font-size: var(--mm-fs-body); }
 .mono { font-family: var(--mm-mono); }
 

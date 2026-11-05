@@ -5,6 +5,7 @@
 const API_PORT = 8737;
 const BASE = `http://127.0.0.1:${API_PORT}`;
 const TOKEN_KEY = "api_token";
+const THEME_KEY = "theme_mode";
 
 const I18N = {
 	zh: {
@@ -90,6 +91,10 @@ const I18N = {
 		adapterHot: "即时生效",
 		adapterCold: "需要重载",
 		adapterStoreFile: "登记表",
+		settingThemeTitle: "外观主题",
+		themeAuto: "跟随 PiDeck（默认）",
+		themeLight: "亮色",
+		themeDark: "暗色",
 		settingTokenTitle: "API 访问令牌",
 		settingTokenHint: "与服务端 ~/.mcp-manager/api-token.json 里的 token 一致即可。留空 = 服务端未启用鉴权（--no-token）。",
 		settingTokenSave: "保存令牌",
@@ -187,6 +192,10 @@ const I18N = {
 		adapterHot: "hot reload",
 		adapterCold: "needs reload",
 		adapterStoreFile: "store",
+		settingThemeTitle: "Appearance",
+		themeAuto: "Follow PiDeck (default)",
+		themeLight: "Light",
+		themeDark: "Dark",
 		settingTokenTitle: "API token",
 		settingTokenHint: "Must match ~/.mcp-manager/api-token.json. Empty = server started with --no-token.",
 		settingTokenSave: "Save token",
@@ -210,6 +219,7 @@ const S = {
 	online: "unknown",
 	snap: null,
 	view: "inventory",
+	themeMode: "auto",
 	busy: false,
 	editing: null, // {mode:'add'|'edit', name?}
 	probeResults: new Map(), // name → result
@@ -228,6 +238,21 @@ function el(tag, cls, text) {
 	if (cls) n.className = cls;
 	if (text !== undefined && text !== null) n.textContent = String(text);
 	return n;
+}
+
+function applyTheme(mode) {
+	S.themeMode = mode === "light" || mode === "dark" ? mode : "auto";
+	if (S.themeMode === "auto") delete document.documentElement.dataset.theme;
+	else document.documentElement.dataset.theme = S.themeMode;
+}
+
+async function loadAndApplyTheme() {
+	try {
+		const saved = await P().storage.get(THEME_KEY);
+		applyTheme(saved?.mode);
+	} catch {
+		applyTheme("auto");
+	}
 }
 
 /* ---------------- API 层：串行队列 + 错误映射 ---------------- */
@@ -965,6 +990,28 @@ function renderAdapterCard(adapter) {
 function renderSettings() {
 	const wrap = $("view-settings");
 	wrap.replaceChildren();
+
+	const themeCard = el("div", "card");
+	themeCard.append(el("h2", "card-title", t("settingThemeTitle")));
+	const themeSel = el("select", "input select");
+	for (const [v, label] of [["auto", t("themeAuto")], ["light", t("themeLight")], ["dark", t("themeDark")]]) {
+		const opt = document.createElement("option");
+		opt.value = v;
+		opt.textContent = label;
+		themeSel.append(opt);
+	}
+	themeSel.value = S.themeMode;
+	themeSel.addEventListener("change", async () => {
+		applyTheme(themeSel.value);
+		try {
+			await P().storage.set(THEME_KEY, { mode: S.themeMode });
+		} catch {
+			/* storage 失败不阻塞界面 */
+		}
+	});
+	themeCard.append(themeSel);
+	wrap.append(themeCard);
+
 	const card = el("div", "card");
 	card.append(el("h2", "card-title", t("settingTokenTitle")));
 	card.append(el("p", "hint", t("settingTokenHint")));
@@ -1020,6 +1067,7 @@ async function boot() {
 	} catch {
 		/* ignore */
 	}
+	await loadAndApplyTheme();
 
 	for (const btn of $("tabs").children) {
 		btn.addEventListener("click", () => {
