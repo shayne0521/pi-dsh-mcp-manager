@@ -5,6 +5,7 @@
 ## [1.1.0] - 2026-11-05
 
 ### 新增
+- **旧数据目录自动迁移**：首次启动时把 `~/.qoder-mcp-manager` 里的数据库/浏览器/抓取任务/适配器登记表自动复制进 `~/.mcp-manager`（只补空不盖已有，幂等）；升级后不再“连接凭空消失”
 - **pi 扩展自动拉起 API**（`pi-extension/mcp-api-autostart.ts`）：每次 pi 会话启动时探活 8737，不在则 detached spawn；`scripts/install-pi-extension.cmd` 一键安装；会话内 `/mcp-api status|start|stop` 手动管理；仓库路径解析 env `MCP_MANAGER_REPO` → `~/.mcp-manager/repo.txt` → 内置候选
 - `npm run api:stop`（`--stop`）：读 api-ready.json 向运行中的实例发送停止
 - 端口冲突自愈：重复启动检测到同端口是自己 → 静默退出；被其它程序占用 → 明确提示换端口

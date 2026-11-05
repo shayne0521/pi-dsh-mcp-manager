@@ -26,6 +26,8 @@ import path from "node:path";
 export const HOME = os.homedir();
 /** 数据目录：MCP_MANAGER_HOME 优先，否则 ~/.mcp-manager（与仓库位置无关，升级代码不会覆盖登记表） */
 export const DATA_HOME = process.env.MCP_MANAGER_HOME || path.join(HOME, ".mcp-manager");
+/** 1.3.0 之前的旧数据目录：首次启动时自动把空/缺的登记表从旧家搬过来（只补不盖） */
+const LEGACY_HOME = path.join(HOME, ".qoder-mcp-manager");
 export const CHROME_DIR = path.join(DATA_HOME, "chrome");
 export const MYSQL_DIR = path.join(DATA_HOME, "mysql");
 export const PROFILES_PATH = path.join(CHROME_DIR, "chrome-profiles.json");
@@ -175,6 +177,60 @@ export function ensureStores() {
   if (!existsSync(PROFILES_PATH)) writeJson(PROFILES_PATH, { version: 1, active: null, profiles: {} });
   if (!existsSync(TASKS_PATH)) writeJson(TASKS_PATH, { version: 1, tasks: {} });
   if (!existsSync(DB_REGISTRY_PATH)) writeJson(DB_REGISTRY_PATH, { version: 1, active: null, connections: {} });
+}
+
+/** 登记表是否“空”（无条目且无 active）；读不动也当空 */
+function isEmptyStore(file, key) {
+  try {
+    const d = JSON.parse(readFileSync(file, "utf8"));
+    if (!d || typeof d !== "object") return true;
+    if (key) return !Object.keys(d[key] || {}).length && !d.active;
+    return !Object.keys(d).length;
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * 旧目录自动迁移：~/.qoder-mcp-manager → ~/.mcp-manager。
+ * 只在新目录对应文件缺失或为空时复制，绝不覆盖已有数据；state.json 不搬（指纹语义不同）。
+ * 幂等：搬完后再启动不会重复动作。设 MCP_MANAGER_HOME 指向别处时同样生效（目标仍是当前 DATA_HOME）。
+ */
+export function migrateLegacyHome() {
+  const moved = [];
+  try {
+    if (!existsSync(LEGACY_HOME)) return { moved, skipped: "no-legacy" };
+    if (path.resolve(LEGACY_HOME) === path.resolve(DATA_HOME)) return { moved, skipped: "same-dir" };
+    const plan = [
+      [path.join(LEGACY_HOME, "mysql", "db-connections.json"), DB_REGISTRY_PATH, "connections"],
+      [path.join(LEGACY_HOME, "chrome", "chrome-profiles.json"), PROFILES_PATH, "profiles"],
+      [path.join(LEGACY_HOME, "chrome", "scrape-tasks.json"), TASKS_PATH, "tasks"],
+      [path.join(LEGACY_HOME, "chrome", "chrome-connections.json"), CHROME_CONFIG_PATH, null],
+    ];
+    for (const [src, dst, key] of plan) {
+      if (!existsSync(src)) continue;
+      if (existsSync(dst) && !isEmptyStore(dst, key)) continue;
+      ensureDir(path.dirname(dst));
+      copyFileSync(src, dst);
+      moved.push(path.basename(dst));
+    }
+    const legacyAdapters = path.join(LEGACY_HOME, "adapters");
+    if (existsSync(legacyAdapters)) {
+      const targetDir = path.join(DATA_HOME, "adapters");
+      ensureDir(targetDir);
+      for (const f of listFiles(legacyAdapters)) {
+        if (!f.endsWith(".json")) continue;
+        const dst = path.join(targetDir, f);
+        if (existsSync(dst)) continue;
+        copyFileSync(path.join(legacyAdapters, f), dst);
+        moved.push("adapters/" + f);
+      }
+    }
+  } catch {
+    /* 迁移失败不阻断启动：面板仍可读当前目录 */
+  }
+  if (moved.length) console.log(`[registry] 已从旧目录 ${LEGACY_HOME} 自动迁移：${moved.join(", ")}`);
+  return { moved };
 }
 
 /* ---------------- 通用 ---------------- */
@@ -564,3 +620,4 @@ export function snapshot() {
 }
 
 ensureStores();
+migrateLegacyHome();
