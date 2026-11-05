@@ -19,11 +19,16 @@ PiDeck（宿主插件面板） ── network.request ──▶ 127.0.0.1:8737�
 
 ## 使用步骤
 
-1. **启动本地服务**（一次性，之后常驻）：
-   ```bash
-   cd <本仓库>
-   npm run api            # 默认端口 8737；令牌自动生成到 ~/.mcp-manager/api-token.json
-   ```
+1. **让 API 常驻（二选一）**：
+   - 推荐·自动：双击 `scripts/install-pi-extension.cmd` 装 pi 扩展。之后每次 pi / PiDeck 会话
+     启动都会自动确保 8737 在跑；会话里 `/mcp-api status|start|stop` 可手动管理。
+   - 手动：
+     ```bash
+     cd <本仓库>
+     npm run api            # 默认端口 8737；令牌自动生成到 ~/.mcp-manager/api-token.json
+     npm run api:stop       # 从另一个终端停掉运行中的实例
+     ```
+     重复启动会静默合并（同端口已有实例 → 新进程自动退出）；端口被其它程序占用会明确提示。
    想开机自启（Windows）：任务计划程序 → 新建任务 → 操作填
    `node <仓库绝对路径>/src/api-server.mjs`，触发器选「登录时」。
 2. **安装面板**：PiDeck → 设置 → PiDeck 插件 →「从文件夹安装…」选择本 `pideck-plugin` 目录
@@ -31,7 +36,10 @@ PiDeck（宿主插件面板） ── network.request ──▶ 127.0.0.1:8737�
 3. **打开「MCP 管理台」面板**，第一次进「设置」把 `~/.mcp-manager/api-token.json` 里的
    `token` 粘贴进去保存（服务端用 `--no-token` 启动时可跳过这步）。
 4. 之后：「连接一览」里对任意 MCP 点「测试」直接看握手结果与工具列表；点「生成配置界面」
-   会在「连接方案」里按该 MCP 的参数/环境推断出一份表单（adapter schema），填条目即时生效。
+   会在「连接明细」里按该 MCP 的参数/环境推断出一份表单（adapter schema），填条目即时生效。
+5. 界面结构：左栏三视图—控制台（需要处理项 + 各域摘要）/ 连接明细（浏览器方案、抓取任务、
+   数据库、每个连接方案各占一个子页，一个 MCP 多条连接逐行管理）/ 连接一览（表格 + 行内探活）；
+   顶部搜索框对明细与一览生效；「设置」里可切换外观（跟随/亮/暗/终端风）。
 
 ## 改端口
 

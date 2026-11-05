@@ -28,12 +28,17 @@
 
 ## 4. 安装与授权
 
-1. 启动后台：`npm run api`（可选 `--port`、`--idle 240`、`--no-token`）。
-   开机自启（Windows）：任务计划程序 → 登录时运行 `node <repo>/src/api-server.mjs`。
+1. 启动后台（二选一）：
+   - **自动（推荐）**：双击 `scripts/install-pi-extension.cmd` 把 `pi-extension/mcp-api-autostart.ts`
+     装进 `~/.pi/agent/extensions/`。之后每次 pi / PiDeck 会话启动，扩展会探活 8737、
+     不在则 detached spawn；会话内 `/mcp-api status|start|stop` 手动管理。仓库位置解析：
+     `MCP_MANAGER_REPO` → `~/.mcp-manager/repo.txt` → 内置候选。
+   - **手动**：`npm run api`（可选 `--port`、`--idle 240`、`--no-token`）；停止 `npm run api:stop`。
+     重复启动会静默合并（新进程检测到同端口是自己 → 自动退出）；端口被其它程序占用会明确报错并提示换端口。
 2. PiDeck → 设置 → PiDeck 插件 →「从文件夹安装…」选 `pideck-plugin/` → 重新扫描 → 授权并启用。
 3. 打开「MCP 管理台」→ 设置页粘贴 `api-token.json` 里的 token → 保存（自动重连）。
 4. 之后日常：连接一览 → 测试（真跑 initialize+tools/list）/ 停用·启用（热切换，写
-   `_disabledMcpServers`，配置不丢）/ 编辑 / 删除 / 生成配置界面（schema 驱动表单）。
+   `_disabledMcpServers`，配置不丢）/ 编辑 / 删除（两步确认）/ 生成配置界面（schema 驱动表单）。
    顶部横幅提示「有改动需宿主 reload」，重载后点「我已重载」对齐指纹。
 
 ## 5. 改端口 / 改权限
@@ -45,7 +50,9 @@
 
 | 现象 | 原因 | 处理 |
 |---|---|---|
-| 红点「服务未启动」 | api-server 没跑 / 端口不对 | `npm run api`；`curl http://127.0.0.1:8737/api/health` |
+| 红点「服务未启动」 | api-server 没跑 / 端口不对 | 装 pi 扩展自启，或 `npm run api`；`curl.exe http://127.0.0.1:8737/api/health` |
+| 重复启动没反应 | 同端口已有实例，新进程静默退出 | 正常行为，无需处理 |
+| 「端口被其它程序占用」 | 非本 API 占了 8737 | `--port 8748` 换端口 + 同步改插件清单 localPorts 重新授权 |
 | 403 token 不匹配 | 没配令牌或服务端重启换了随机令牌 | 重取 `~/.mcp-manager/api-token.json` 粘贴到设置 |
 | `network-address-denied` | 清单只授权 8737 却访问别的地址/端口 | 对齐端口并重新授权 |
 | 探活「initialize 超时」 | 首次 npx 下载慢 / 启动即崩 | 重试；看返回的 stderrTail 与 hint |

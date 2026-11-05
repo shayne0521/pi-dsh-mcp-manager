@@ -29,18 +29,32 @@
 
 			<div id="offline-card" class="offline-card" hidden></div>
 
-			<nav class="tabs" id="tabs">
-				<button class="tab active" data-view="inventory" type="button"></button>
-				<button class="tab" data-view="add" type="button"></button>
-				<button class="tab" data-view="adapters" type="button"></button>
-			</nav>
-
 			<div id="status" class="status" role="status" hidden></div>
 
-			<main id="view-inventory" class="view"></main>
-			<main id="view-add" class="view" hidden></main>
-			<main id="view-adapters" class="view" hidden></main>
-			<main id="view-settings" class="view" hidden></main>
+			<div class="layout">
+				<nav class="rail" id="rail" aria-label="视图">
+					<p class="rail-label" id="rail-group-title"></p>
+					<button class="rail-btn active" data-view="dash" type="button"><span id="rail-dash"></span><i class="rail-count" id="cnt-dash"></i></button>
+					<button class="rail-btn" data-view="detail" type="button"><span id="rail-detail"></span><i class="rail-count" id="cnt-detail"></i><i class="rail-sub" id="cnt-draft"></i></button>
+					<button class="rail-btn" data-view="inventory" type="button"><span id="rail-inventory"></span><i class="rail-count" id="cnt-inventory"></i></button>
+					<p class="rail-label rail-gap" id="rail-group2-title"></p>
+					<button class="rail-btn" data-view="add" type="button"><span id="rail-add"></span></button>
+					<button class="rail-btn" data-view="settings" type="button"><span id="rail-settings"></span></button>
+				</nav>
+
+				<main class="stage">
+					<div id="search-row" class="search-row" hidden>
+						<input id="search-input" class="input" type="search" autocomplete="off" spellcheck="false" />
+					</div>
+					<section id="view-dash" class="view"></section>
+					<section id="view-detail" class="view" hidden></section>
+					<section id="view-inventory" class="view" hidden></section>
+					<section id="view-add" class="view" hidden></section>
+					<section id="view-settings" class="view" hidden></section>
+				</main>
+			</div>
+
+			<p class="privacy-note" id="privacy-note"></p>
 		</div>
 		<script type="module" src="app.js"></script>
 	</body>

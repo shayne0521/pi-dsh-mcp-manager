@@ -81,8 +81,19 @@ MCP_MANAGER_HOME=./tmp-data npm run panel   # 拿一份空数据调 UI
 
 ### 2D. PiDeck 桌面端（推荐：打开即用，不经会话）
 
+一次性安装自启（推荐，装完不再需要手动 cmd）：
+
 ```bash
-npm run api                       # 常驻本地 API，固定 127.0.0.1:8737，不自动退出
+scripts\install-pi-extension.cmd   # 把 pi 扩展装进 ~/.pi/agent/extensions/
+echo "C:\Learing-load\agent plugin\mcp-manager" > %USERPROFILE%\.mcp-manager\repo.txt  # 可选：指定仓库位置
+```
+
+之后每次 pi / PiDeck 会话启动，扩展会自动确保 `127.0.0.1:8737` 的 API 在跑（重复启动会静默合并）；
+会话内可用 `/mcp-api status|start|stop` 手动管理。不想装扩展就手动常驻：
+
+```bash
+npm run api                       # 前台常驻，Ctrl+C 停
+npm run api:stop                  # 从另一个终端停掉运行中的实例
 ```
 
 然后 PiDeck → 设置 → PiDeck 插件 →「从文件夹安装…」选本仓库的 `pideck-plugin/` 目录 →
@@ -91,7 +102,8 @@ npm run api                       # 常驻本地 API，固定 127.0.0.1:8737，�
 
 能做什么：扫描候选宿主配置（Qoder/Claude/Cursor/Pi…，下拉热切换读写目标）、每个 MCP 一键
 探活（真跑 initialize + tools/list，拿到工具表）、启用/停用热切换、表单/JSON 两种方式
-新增、点「生成配置界面」得到 schema 驱动的登记表表单。详见 [pideck-plugin/README.md](pideck-plugin/README.md)。
+新增、点「生成配置界面」得到 schema 驱动的登记表表单；「连接明细」里浏览器方案/抓取任务/
+数据库/每个连接方案都是独立子页，一个 MCP 可管多条下属连接。详见 [pideck-plugin/README.md](pideck-plugin/README.md)。
 
 ## 目录结构
 
@@ -104,6 +116,8 @@ mcp-manager/
 │   ├── pideck-plugin.json         权限仅 network.local，端口 8737
 │   ├── app.html / app.js / styles.css
 │   └── README.md
+├── pi-extension/                pi 扩展：会话启动自动拉起本地 API（/mcp-api 命令）
+│   └── mcp-api-autostart.ts
 ├── src/                         后端（Node ESM，除 mysql2 外零第三方依赖）
 │   ├── registry.mjs             数据层：路径解析、原子写盘+备份、宿主热切换、reload 指纹
 │   ├── adapters.mjs             适配器层：schema 驱动的登记表、连通性测试、脚手架
@@ -116,6 +130,7 @@ mcp-manager/
 │   └── panel/                   传统面板前端：index.html / theme.css / app.js
 ├── scripts/
 │   ├── dev-panel.mjs            前台起面板
+│   ├── install-pi-extension.cmd 一键安装 pi 自启扩展
 │   └── check.mjs                自检：语法 + 面板/API 冒烟（含真实 stdio 探活）
 ├── skills/                      Qoder 侧的三个 SKILL.md（总控 / Chrome / MySQL）
 ├── agent/AGENTS.md              给非 Qoder 宿主的通用 Agent 使用说明

@@ -19,7 +19,7 @@ import { actions } from "./actions.mjs";
 import { DATA_HOME, getHostConfigPath, readDbRegistry } from "./registry.mjs";
 import { fileURLToPath } from "node:url";
 
-const VERSION = "1.0.0";
+const VERSION = "1.1.0";
 const argv = process.argv.slice(2);
 const argOf = (flag, def) => {
   const i = argv.indexOf(flag);
@@ -30,6 +30,21 @@ const PORT = Number(argOf("--port", process.env.MCP_API_PORT || "8737")) || 8737
 const IDLE_MINUTES = Number(argOf("--idle", process.env.MCP_API_IDLE || "0")) || 0;
 const TOKEN_FILE = path.join(DATA_HOME, "api-token.json");
 const READY_FILE = path.join(DATA_HOME, "api-ready.json");
+
+/* npm run api:stop —— 读 api-ready.json 干掉正在跑的实例（Windows 下 kill 即终止进程） */
+if (HAS("--stop")) {
+  try {
+    const info = JSON.parse(readFileSync(READY_FILE, "utf8"));
+    if (info?.pid && info.pid !== process.pid) {
+      process.kill(info.pid);
+      console.log(`[api] 已向运行中的实例（pid ${info.pid}）发送停止`);
+    }
+    rmSync(READY_FILE, { force: true });
+  } catch {
+    console.log(`[api] 没有在运行的实例（读不到 ${READY_FILE}）`);
+  }
+  process.exit(0);
+}
 
 function resolveToken() {
   if (HAS("--no-token")) return "";
@@ -196,7 +211,27 @@ server.listen(PORT, "127.0.0.1", () => {
   console.log(`[api] 数据目录 ${DATA_HOME}；宿主配置 ${getHostConfigPath()}`);
   console.log(TOKEN ? `[api] 鉴权：令牌模式（token 见 ${TOKEN_FILE}）` : "[api] 鉴权：--no-token 关闭。仅回环监听，但本机任何进程都能改你的 MCP 配置，风险自担。");
   if (IDLE_MINUTES > 0) console.log(`[api] ${IDLE_MINUTES} 分钟无访问自动退出`);
-  else console.log("[api] 常驻模式（不自动退出）。停止：Ctrl+C");
+  else console.log("[api] 常驻模式（不自动退出）。停止：Ctrl+C 或 npm run api:stop");
+});
+
+/* 端口冲突：先判断是不是“另一个自己”（重复启动 → 静默退出），再报真冲突 */
+server.on("error", async (err) => {
+  if (err?.code === "EADDRINUSE") {
+    try {
+      const res = await fetch(`http://127.0.0.1:${PORT}/api/health`, { signal: AbortSignal.timeout(2000) });
+      const j = await res.json();
+      if (j?.name === "mcp-manager-api") {
+        console.log(`[api] 端口 ${PORT} 已有本 API 在跑（pid ${j.pid}，v${j.version}），本实例退出——这是正常的重复启动，无需处理`);
+        process.exit(0);
+      }
+    } catch {
+      /* 不是我们的 API，继续往下报 */
+    }
+    console.error(`[api] 端口 ${PORT} 被其它程序占用：用 npm run api -- --port 8748 换端口（需同步改插件清单 localPorts 并重新授权）`);
+    process.exit(1);
+  }
+  console.error("[api] 监听失败：", err?.message || err);
+  process.exit(1);
 });
 
 if (IDLE_MINUTES > 0) {

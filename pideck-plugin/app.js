@@ -1,6 +1,7 @@
-// mcp-manager — PiDeck 宿主插件面板
-// 只使用 window.pideck；一切数据走 network.request → http://127.0.0.1:8737（本机 mcp-manager API）。
-// 不直连 fetch/XHR/WebSocket；渲染一律 textContent；令牌存插件 storage（明文，见设置页提示）。
+// mcp-manager — PiDeck 宿主插件面板 v2
+// 布局对齐旧 Web 面板：控制台 / 连接明细 / 连接一览 三视图 + 新增导入 + 设置。
+// 只使用 window.pideck；一切数据走 network.request → http://127.0.0.1:8737。
+// 渲染一律 textContent；不直连网络；令牌与主题存插件 storage（明文，见设置页提示）。
 
 const API_PORT = 8737;
 const BASE = `http://127.0.0.1:${API_PORT}`;
@@ -10,41 +11,90 @@ const THEME_KEY = "theme_mode";
 const I18N = {
 	zh: {
 		title: "MCP 管理台",
-		refresh: "刷新",
+		railGroup1: "连接台",
+		railGroup2: "工具",
+		dash: "控制台",
+		detail: "连接明细",
+		inventory: "连接一览",
+		add: "新增 / 导入",
 		settings: "设置",
-		tabInventory: "连接一览",
-		tabAdd: "新增 / 导入",
-		tabAdapters: "连接方案",
+		refresh: "刷新",
 		svcOnline: "服务在线",
 		svcOffline: "服务未启动",
 		svcChecking: "连接中…",
 		svcDenied: "地址被拒",
-		offlineTitle: "连不上本地服务（127.0.0.1:8737）",
-		offlineSteps: "在 mcp-manager 项目目录里启动常驻 API，面板会自动重连：",
-		offlineCmd: "npm run api",
-		offlineToken: "首次启动会生成令牌 ~/.mcp-manager/api-token.json，复制到「设置」粘贴即可。",
-		reloadBanner: "宿主配置有改动，需宿主重载（/mcp reload 或重启 Agent）才生效。",
-		markReloaded: "我已重载",
 		hostConfig: "宿主配置文件",
 		hostSwitched: "已切换宿主配置文件",
+		reloadBanner: "宿主配置有改动，需宿主重载（/mcp reload 或重启 Agent）才生效。",
+		markReloaded: "我已重载",
+		offlineTitle: "连不上本地服务（127.0.0.1:8737）",
+		offlineSteps: "任选一种启动方式，面板会自动重连：",
+		offlineCmdA: "npm run api（手动，前台）",
+		offlineCmdB: "双击 scripts/install-pi-extension.cmd 后重启 pi 会话（自动，推荐）",
+		offlineToken: "令牌在 ~/.mcp-manager/api-token.json，进「设置」粘贴一次即可。",
+		searchPlaceholder: "搜索名称 / 命令 / 备注…",
+		legend: "绿=通或当前激活 · 琥珀=草稿/待处理 · 红=不通或已停用 · 灰=未测",
+		needAttention: "需要处理",
+		nothingAttention: "没有需要你处理的事，一切正常。",
+		itemReload: "配置已改，宿主还没重载",
+		itemDraft: "「{title}」连接方案还是草稿：字段是推断的，需补全接线",
+		itemUnmanaged: "待接线的 MCP：{n} 个（已装但没有连接登记表）",
+		itemDisabled: "已停用的 MCP：{n} 个（配置保留，可随时切回）",
+		dashServers: "已安装 MCP",
+		serversSummary: "{total} 个，其中启用 {on} 个",
+		domChrome: "浏览器方案",
+		domTasks: "抓取任务",
+		manageDomain: "管理这一域",
+		chromeNote: "激活的方案会渲染成 chrome-connections.json，那是 chrome-devtools-mcp 真正读的那份；切换后要重载一次才生效。",
+		tasksNote: "提示词决定抓什么、怎么抓；限制词是执行时不可越过的边界。保存即生效，不用重载。",
+		adapterNote: "条目改完{effect}。登记表：{file}",
+		hotNow: "即时生效",
+		coldNow: "需要宿主重载",
+		colService: "服务",
+		colSource: "来源",
+		colLaunch: "启动方式",
+		colOps: "",
 		srcHost: "宿主配置",
-		srcPlugin: "插件自带",
-		kindStdio: "stdio",
-		kindHttp: "http",
-		kindSse: "sse",
+		srcPlugin: "插件 {name}",
+		disabledTag: "已停用",
+		enabledTag: "启用",
 		test: "测试",
 		disable: "停用",
 		enable: "启用",
-		disabledTag: "已停用",
+		openDetail: "连接明细",
 		scaffold: "生成配置界面",
 		edit: "编辑",
 		remove: "删除",
+		removeSure: "确认删除?",
 		removeConfirm: "确认删除该 MCP 服务？写盘前会自动备份。",
-		envKeys: "环境变量",
-		command: "命令",
-		args: "参数",
-		url: "地址",
-		desc: "说明",
+		pendingTitle: "待接线的 MCP",
+		pendingNote: "已装但还没有连接登记表。生成后表单立刻出现在「连接明细」，字段按它的启动参数推断。",
+		reservedTitle: "无需登记表的 MCP",
+		dismissedTitle: "已标记「不需要」的服务",
+		restore: "恢复显示",
+		orphanTitle: "找不到对应 MCP 的适配器",
+		deleteAdapter: "删除适配器",
+		scanTitle: "扫描来源",
+		scanExists: "存在",
+		scanMissing: "缺失",
+		missingHint: "没找到预期的 MCP？先确认右上角「宿主配置文件」选对了宿主；不在候选里的配置可把路径写进 ~/.mcp-manager/repo.txt 旁路（host/use 强制切换），或用「新增 / 导入」直接添加。",
+		addEntry: "新增条目",
+		editEntry: "编辑条目",
+		saveEntry: "保存条目",
+		cancel: "取消",
+		addProfile: "新增方案",
+		addTask: "新增任务",
+		activate: "设为当前",
+		activeTag: "当前",
+		previewRender: "预览渲染",
+		copyPrompt: "复制提示词",
+		copied: "已复制到剪贴板",
+		testConn: "测试连接",
+		testProbe: "探活",
+		lastProbe: "上次探活",
+		entryActive: "激活",
+		entryRemove: "删除条目",
+		noEntries: "还没有条目。",
 		probing: "正在握手（spawn 进程 / HTTP initialize，可能要下包，最长 25 秒）…",
 		probeOk: "连接成功",
 		probeFail: "连接失败",
@@ -55,13 +105,19 @@ const I18N = {
 		latency: "耗时",
 		stderr: "stderr 摘录",
 		hint: "排查建议",
-		saveAsMcp: "保存为 MCP 服务",
+		importTitle: "从 JSON 批量导入",
+		importHint: "粘贴任何宿主的 mcpServers 片段（或整个配置文件内容），只写入本机配置。",
+		importBtn: "解析并导入",
+		imported: "导入完成：新增 {added}，跳过 {skipped}",
 		addTitle: "新增 MCP 连接",
 		editTitle: "编辑 MCP 服务",
 		name: "服务名",
 		transport: "传输方式",
+		command: "命令",
+		args: "参数",
 		argsHint: "每行一个参数",
 		envHint: "KEY=VALUE 每行一个（编辑时只能新增/覆盖，删空请删除服务重建）",
+		url: "地址",
 		headersHint: '鉴权头等 JSON 对象，可留空，例如 {"Authorization": "Bearer …"}',
 		timeout: "启动超时（毫秒，可空）",
 		description: "备注说明（可空）",
@@ -69,84 +125,116 @@ const I18N = {
 		save: "保存",
 		overwrite: "同名覆盖",
 		saved: "已保存。",
-		needBackend: "需要先在「连接一览」保存后才能生成配置界面",
-		importTitle: "从 JSON 批量导入",
-		importHint: "粘贴任何宿主的 mcpServers 片段（或整个配置文件内容），只写入本机配置。",
-		importBtn: "解析并导入",
-		imported: "导入完成：新增 {added}，跳过 {skipped}",
-		adapterUnmanaged: "还没有配置界面的 MCP",
-		adapterDismiss: "不需要",
-		adapterRestore: "恢复显示",
-		adapterDismissedNote: "已标记「不需要」的服务",
-		adapterOrphan: "找不到对应 MCP 的适配器",
-		adapterDelete: "删除适配器",
-		adapterEntries: "条目",
-		adapterNoEntries: "暂无条目",
-		adapterAddEntry: "新增条目",
-		adapterActivate: "激活",
-		adapterActive: "当前激活",
-		adapterTest: "测试连通",
-		adapterSave: "保存条目",
-		adapterRemove: "删除条目",
-		adapterHot: "即时生效",
-		adapterCold: "需要重载",
-		adapterStoreFile: "登记表",
-		settingThemeTitle: "外观主题",
-		themeAuto: "跟随 PiDeck（默认）",
-		themeLight: "亮色",
-		themeDark: "暗色",
-		settingTokenTitle: "API 访问令牌",
-		settingTokenHint: "与服务端 ~/.mcp-manager/api-token.json 里的 token 一致即可。留空 = 服务端未启用鉴权（--no-token）。",
-		settingTokenSave: "保存令牌",
-		settingTokenSaved: "令牌已保存到本机插件存储（明文）。",
-		settingTokenCleared: "令牌已清除。",
-		settingServerTitle: "本地服务",
-		settingServerHint: "端口固定 8737（改端口需同步改插件清单并重新授权）。启动命令：",
-		settingPrivacyTitle: "隐私与边界",
-		settingPrivacyBody: "本面板只把请求发往 127.0.0.1:8737（你本机的 mcp-manager API），不访问任何外部网络。API 会按你的操作启动/调用被管理的 MCP 进程（测试探活、写宿主配置），写配置前自动备份到 ~/.mcp-manager/backups。令牌与登记表在本机明文存储。",
 		statusOk: "操作成功",
 		loadFail: "读取失败：",
 		notFound404: "接口不存在：本地 API 版本过旧，请更新 mcp-manager 并重启 npm run api",
 		denied403: "令牌不对或未提供：请到「设置」粘贴 ~/.mcp-manager/api-token.json 中的 token",
+		settingThemeTitle: "外观主题",
+		themeAuto: "跟随 PiDeck（默认）",
+		themeLight: "亮色",
+		themeDark: "暗色",
+		themeTerminal: "终端风格（类 pi）",
+		settingTokenTitle: "API 访问令牌",
+		settingTokenHint: "与服务端 ~/.mcp-manager/api-token.json 里的 token 一致即可。留空 = 服务端未启用鉴权（--no-token）。",
+		settingTokenSave: "保存令牌",
+		settingTokenSaved: "令牌已保存到本机插件存储（明文）。",
+		settingServerTitle: "本地服务与自启",
+		settingServerHint: "端口固定 8737（改端口需同步改插件清单 localPorts 并重新授权）。",
+		settingStartManual: "手动启动：",
+		settingStop: "停止：",
+		settingAutostart: "自动启动（推荐）：安装 pi 扩展后，每次 pi 会话启动会确保 API 在线；会话内也可用 /mcp-api status|start|stop。",
+		settingAutostartCmd: "双击 <仓库>\\scripts\\install-pi-extension.cmd",
+		settingPrivacyTitle: "隐私与边界",
+		settingPrivacyBody: "本面板只把请求发往 127.0.0.1:8737（你本机的 mcp-manager API），不访问任何外部网络。API 会按你的操作启动/调用被管理的 MCP 进程（测试探活、写宿主配置），写配置前自动备份到 ~/.mcp-manager/backups。令牌与登记表在本机明文存储。",
+		privacy: "数据只走本机 127.0.0.1:8737，不联网、不外发；写配置前自动备份。",
 	},
 	en: {
 		title: "MCP Console",
-		refresh: "Refresh",
+		railGroup1: "Console",
+		railGroup2: "Tools",
+		dash: "Dashboard",
+		detail: "Details",
+		inventory: "Connections",
+		add: "Add / Import",
 		settings: "Settings",
-		tabInventory: "Connections",
-		tabAdd: "Add / Import",
-		tabAdapters: "Schemas",
+		refresh: "Refresh",
 		svcOnline: "API online",
 		svcOffline: "API offline",
 		svcChecking: "Connecting…",
 		svcDenied: "Address denied",
-		offlineTitle: "Cannot reach local API (127.0.0.1:8737)",
-		offlineSteps: "Start the persistent API in the mcp-manager project; the panel reconnects automatically:",
-		offlineCmd: "npm run api",
-		offlineToken: "First run generates a token at ~/.mcp-manager/api-token.json — paste it into Settings.",
-		reloadBanner: "Host config changed — reload the host agent (/mcp reload or restart) to take effect.",
-		markReloaded: "I reloaded",
-		hostConfig: "Host config file",
+		hostConfig: "Host config",
 		hostSwitched: "Host config switched",
-		srcHost: "host",
-		srcPlugin: "plugin",
-		kindStdio: "stdio",
-		kindHttp: "http",
-		kindSse: "sse",
+		reloadBanner: "Host config changed — reload the agent (/mcp reload or restart) to apply.",
+		markReloaded: "I reloaded",
+		offlineTitle: "Cannot reach local API (127.0.0.1:8737)",
+		offlineSteps: "Start it either way; the panel reconnects automatically:",
+		offlineCmdA: "npm run api (manual, foreground)",
+		offlineCmdB: "Double-click scripts/install-pi-extension.cmd, then restart the pi session (auto, recommended)",
+		offlineToken: "Token lives at ~/.mcp-manager/api-token.json — paste it once in Settings.",
+		searchPlaceholder: "Search name / command / note…",
+		legend: "green=ok/active · amber=draft · red=down/disabled · gray=untested",
+		needAttention: "Needs attention",
+		nothingAttention: "All clear, nothing needs attention.",
+		itemReload: "Config changed, host not reloaded yet",
+		itemDraft: "Schema “{title}” is still a draft: fields are inferred, complete the wiring",
+		itemUnmanaged: "MCPs pending a schema: {n}",
+		itemDisabled: "Disabled MCPs: {n} (config kept, re-enable anytime)",
+		dashServers: "Installed MCPs",
+		serversSummary: "{total} total, {on} enabled",
+		domChrome: "Browser profiles",
+		domTasks: "Scrape tasks",
+		manageDomain: "Manage",
+		chromeNote: "The active profile renders into chrome-connections.json — the file chrome-devtools-mcp actually reads; switching needs one reload.",
+		tasksNote: "Prompt decides what/how to scrape; limits are hard boundaries. Saving takes effect immediately.",
+		adapterNote: "Entries {effect}. Store: {file}",
+		hotNow: "hot reload",
+		coldNow: "need host reload",
+		colService: "Service",
+		colSource: "Source",
+		colLaunch: "Launch",
+		colOps: "",
+		srcHost: "host config",
+		srcPlugin: "plugin {name}",
+		disabledTag: "disabled",
+		enabledTag: "enabled",
 		test: "Test",
 		disable: "Disable",
 		enable: "Enable",
-		disabledTag: "disabled",
+		openDetail: "Details",
 		scaffold: "Generate form",
 		edit: "Edit",
 		remove: "Delete",
-		removeConfirm: "Delete this MCP server? A backup is written before saving.",
-		envKeys: "env keys",
-		command: "Command",
-		args: "Args",
-		url: "URL",
-		desc: "Note",
-		probing: "Handshaking (spawns the process / HTTP initialize, may download packages, up to 25s)…",
+		removeSure: "Really?",
+		removeConfirm: "Delete this MCP server? A backup is written first.",
+		pendingTitle: "MCPs pending a schema",
+		pendingNote: "Installed but no entry registry yet. Generating puts a form into Details; fields inferred from its launch args.",
+		reservedTitle: "MCPs that need no registry",
+		dismissedTitle: "Marked “not needed”",
+		restore: "Restore",
+		orphanTitle: "Adapters with no matching server",
+		deleteAdapter: "Delete adapter",
+		scanTitle: "Scan sources",
+		scanExists: "found",
+		scanMissing: "missing",
+		missingHint: "Expected MCP missing? First check the host-config selector (top right). Other configs: use Add/Import, or switch target via host/use.",
+		addEntry: "Add entry",
+		editEntry: "Edit entry",
+		saveEntry: "Save entry",
+		cancel: "Cancel",
+		addProfile: "Add profile",
+		addTask: "Add task",
+		activate: "Set active",
+		activeTag: "active",
+		previewRender: "Preview render",
+		copyPrompt: "Copy prompt",
+		copied: "Copied to clipboard",
+		testConn: "Test",
+		testProbe: "Probe",
+		lastProbe: "last probe",
+		entryActive: "Activate",
+		entryRemove: "Remove",
+		noEntries: "No entries yet.",
+		probing: "Handshaking (spawns the process / HTTP initialize, up to 25s)…",
 		probeOk: "Connected",
 		probeFail: "Failed",
 		tools: "tools",
@@ -156,59 +244,48 @@ const I18N = {
 		latency: "latency",
 		stderr: "stderr tail",
 		hint: "hint",
-		saveAsMcp: "Save as MCP server",
+		importTitle: "Bulk import from JSON",
+		importHint: "Paste any host's mcpServers snippet — written to local config only.",
+		importBtn: "Parse & import",
+		imported: "Imported: added {added}, skipped {skipped}",
 		addTitle: "Add MCP connection",
 		editTitle: "Edit MCP server",
 		name: "Name",
 		transport: "Transport",
+		command: "Command",
+		args: "Args",
 		argsHint: "one arg per line",
-		envHint: "KEY=VALUE per line (editing can only add/override; delete+recreate to purge)",
-		headersHint: 'JSON object for auth headers, optional, e.g. {"Authorization": "Bearer …"}',
+		envHint: "KEY=VALUE per line (editing can only add/override)",
+		url: "URL",
+		headersHint: 'JSON object for auth headers, optional',
 		timeout: "Startup timeout (ms, optional)",
 		description: "Description (optional)",
 		probeFirst: "Probe first",
 		save: "Save",
 		overwrite: "Overwrite existing",
 		saved: "Saved.",
-		needBackend: "Save the server in Connections first, then generate the form",
-		importTitle: "Bulk import from JSON",
-		importHint: "Paste any host's mcpServers snippet — written to local config only.",
-		importBtn: "Parse & import",
-		imported: "Imported: added {added}, skipped {skipped}",
-		adapterUnmanaged: "MCP servers without a form",
-		adapterDismiss: "Skip",
-		adapterRestore: "Restore",
-		adapterDismissedNote: "Marked as not needed",
-		adapterOrphan: "Adapters with no matching server",
-		adapterDelete: "Delete adapter",
-		adapterEntries: "Entries",
-		adapterNoEntries: "No entries yet",
-		adapterAddEntry: "Add entry",
-		adapterActivate: "Activate",
-		adapterActive: "active",
-		adapterTest: "Test",
-		adapterSave: "Save entry",
-		adapterRemove: "Remove entry",
-		adapterHot: "hot reload",
-		adapterCold: "needs reload",
-		adapterStoreFile: "store",
-		settingThemeTitle: "Appearance",
-		themeAuto: "Follow PiDeck (default)",
-		themeLight: "Light",
-		themeDark: "Dark",
-		settingTokenTitle: "API token",
-		settingTokenHint: "Must match ~/.mcp-manager/api-token.json. Empty = server started with --no-token.",
-		settingTokenSave: "Save token",
-		settingTokenSaved: "Token saved to local plugin storage (plaintext).",
-		settingTokenCleared: "Token cleared.",
-		settingServerTitle: "Local service",
-		settingServerHint: "Fixed port 8737 (changing it also requires editing the manifest and re-authorization). Start command:",
-		settingPrivacyTitle: "Privacy & limits",
-		settingPrivacyBody: "This panel only talks to 127.0.0.1:8737 (your local mcp-manager API). No external network. The API spawns/tested MCP processes and edits host config on your behalf; every write backs up to ~/.mcp-manager/backups. Token and registries are stored in plaintext locally.",
 		statusOk: "Done",
 		loadFail: "Load failed: ",
 		notFound404: "Endpoint missing: local API too old — update mcp-manager and restart npm run api",
 		denied403: "Token missing/wrong — paste it in Settings from ~/.mcp-manager/api-token.json",
+		settingThemeTitle: "Appearance",
+		themeAuto: "Follow PiDeck (default)",
+		themeLight: "Light",
+		themeDark: "Dark",
+		themeTerminal: "Terminal (pi-like)",
+		settingTokenTitle: "API token",
+		settingTokenHint: "Must match ~/.mcp-manager/api-token.json. Empty = server started with --no-token.",
+		settingTokenSave: "Save token",
+		settingTokenSaved: "Token saved to local plugin storage (plaintext).",
+		settingServerTitle: "Local service & autostart",
+		settingServerHint: "Fixed port 8737 (changing it also requires editing the manifest and re-authorization).",
+		settingStartManual: "Start manually:",
+		settingStop: "Stop:",
+		settingAutostart: "Autostart (recommended): install the pi extension; every pi session ensures the API is up. In-session: /mcp-api status|start|stop.",
+		settingAutostartCmd: "Double-click <repo>\\scripts\\install-pi-extension.cmd",
+		settingPrivacyTitle: "Privacy & limits",
+		settingPrivacyBody: "This panel only talks to 127.0.0.1:8737 (your local mcp-manager API). No external network. The API spawns/probes managed MCP processes and edits host config on your behalf; every write backs up to ~/.mcp-manager/backups. Token and registries are stored in plaintext locally.",
+		privacy: "Traffic stays on 127.0.0.1:8737; every config write is backed up first.",
 	},
 };
 
@@ -218,12 +295,15 @@ const S = {
 	token: "",
 	online: "unknown",
 	snap: null,
-	view: "inventory",
+	view: "dash",
+	detailDomain: null,
+	query: "",
 	themeMode: "auto",
 	busy: false,
 	editing: null, // {mode:'add'|'edit', name?}
-	probeResults: new Map(), // name → result
-	discovered: null, // 新增页“先测试”后的结果，可另存
+	probeState: {}, // serverName → "ok"|"fail"
+	probeResults: new Map(),
+	form: null, // {domain, key} 打开中的编辑表单
 };
 
 const t = (k, vars) => {
@@ -232,6 +312,7 @@ const t = (k, vars) => {
 	return s;
 };
 const $ = (id) => document.getElementById(id);
+const P = () => window.pideck;
 
 function el(tag, cls, text) {
 	const n = document.createElement(tag);
@@ -239,20 +320,11 @@ function el(tag, cls, text) {
 	if (text !== undefined && text !== null) n.textContent = String(text);
 	return n;
 }
-
-function applyTheme(mode) {
-	S.themeMode = mode === "light" || mode === "dark" ? mode : "auto";
-	if (S.themeMode === "auto") delete document.documentElement.dataset.theme;
-	else document.documentElement.dataset.theme = S.themeMode;
-}
-
-async function loadAndApplyTheme() {
-	try {
-		const saved = await P().storage.get(THEME_KEY);
-		applyTheme(saved?.mode);
-	} catch {
-		applyTheme("auto");
-	}
+function btn(label, cls, fn, small = true) {
+	const b = el("button", "btn " + (small ? "btn-xs " : "") + (cls || "btn-outline"), label);
+	b.type = "button";
+	b.addEventListener("click", () => void fn());
+	return b;
 }
 
 /* ---------------- API 层：串行队列 + 错误映射 ---------------- */
@@ -265,6 +337,13 @@ function enqueue(fn) {
 		() => {},
 	);
 	return run;
+}
+
+class ApiError extends Error {
+	constructor(message, payload) {
+		super(message);
+		this.payload = payload;
+	}
 }
 
 async function rawRequest(pathname, { method = "GET", body, timeoutMs = 20000 } = {}) {
@@ -283,18 +362,11 @@ async function rawRequest(pathname, { method = "GET", body, timeoutMs = 20000 } 
 	} catch {
 		json = null;
 	}
-	if (res.status === 403) throw new ApiError("denied403", res.body);
-	if (res.status === 404) throw new ApiError("notFound404", res.body);
+	if (res.status === 403) throw new ApiError(t("denied403"), res.body);
+	if (res.status === 404) throw new ApiError(t("notFound404"), res.body);
 	if (!json) throw new ApiError("接口返回的不是 JSON（HTTP " + res.status + "）", res.body);
 	if (json.ok === false) throw new ApiError(json.error || "未知错误", json);
 	return json.result !== undefined ? json.result : json;
-}
-
-class ApiError extends Error {
-	constructor(message, payload) {
-		super(message);
-		this.payload = payload;
-	}
 }
 
 const getSnapshot = () => enqueue(() => rawRequest("/api/snapshot", { timeoutMs: 20000 }));
@@ -307,33 +379,46 @@ function friendlyError(err) {
 	if (/network-origin-denied/i.test(msg)) return t("svcDenied") + "（端口未在插件清单声明）";
 	if (/ECONNREFUSED|network-error|Failed to fetch|connection/i.test(msg)) {
 		S.online = "offline";
-		return null; // 离线由 offline-card 呈现
+		return null;
 	}
 	if (/network-timeout/i.test(msg)) return "network-timeout: " + t("probing");
 	return msg;
 }
 
-function showStatus(key, kind, extra) {
+function showStatus(msg, kind) {
 	const node = $("status");
-	node.textContent = (typeof key === "string" && I18N[S.t === I18N.zh ? "zh" : "en"][key] ? t(key) : String(key)) + (extra ? " " + extra : "");
-	node.dataset.kind = kind;
+	node.textContent = String(msg || "");
+	node.dataset.kind = kind || "info";
 	node.hidden = !node.textContent;
 	window.clearTimeout(showStatus._tm);
 	showStatus._tm = window.setTimeout(() => (node.hidden = true), 8000);
 }
 
-/* ---------------- 启动与总刷新 ---------------- */
+/* ---------------- 主题 ---------------- */
 
-const P = () => window.pideck;
+function applyTheme(mode) {
+	S.themeMode = ["light", "dark", "terminal"].includes(mode) ? mode : "auto";
+	if (S.themeMode === "auto") delete document.documentElement.dataset.theme;
+	else document.documentElement.dataset.theme = S.themeMode;
+}
+async function loadAndApplyTheme() {
+	try {
+		const saved = await P().storage.get(THEME_KEY);
+		applyTheme(saved?.mode);
+	} catch {
+		applyTheme("auto");
+	}
+}
+
+/* ---------------- 启动与总刷新 ---------------- */
 
 async function pingHealth() {
 	try {
 		const h = await getHealth();
 		S.online = "ok";
 		return h;
-	} catch (err) {
-		if (friendlyError(err) === null) S.online = "offline";
-		else S.online = "error";
+	} catch {
+		S.online = S.online === "ok" ? "error" : "offline";
 		return null;
 	}
 }
@@ -356,26 +441,22 @@ async function refresh(opts = {}) {
 		}
 		S.snap = await getSnapshot();
 		S.online = "ok";
-		renderAll();
 	} catch (err) {
 		const m = String(err?.message || "");
 		if (m === "__offline__") {
 			S.online = "offline";
-			renderOfflineCard();
 		} else {
 			S.online = "error";
 			const friendly = friendlyError(err);
-			if (friendly === null) {
-				renderOfflineCard();
-			} else {
+			if (friendly !== null) {
 				showStatus(friendly || m || err, "error");
-				if (err instanceof ApiError && /token|令牌/i.test(m)) S.view = "settings"; // 首次 403：直接打开设置页，方便粘贴令牌
+				if (err instanceof ApiError && /token|令牌/i.test(m)) S.view = "settings";
 			}
 		}
-		renderAll(); // 失败也要把外壳（标题/按钮/页签/设置入口）渲染出来，避免死锁
 	} finally {
 		S.busy = false;
 	}
+	renderAll();
 }
 
 function renderOfflineCard() {
@@ -384,20 +465,19 @@ function renderOfflineCard() {
 	card.hidden = false;
 	card.append(el("div", "offline-title", t("offlineTitle")));
 	card.append(el("p", "offline-note", t("offlineSteps")));
-	card.append(el("code", "offline-cmd", t("offlineCmd")));
+	card.append(el("code", "offline-cmd", t("offlineCmdA")));
+	card.append(el("code", "offline-cmd", t("offlineCmdB")));
 	card.append(el("p", "offline-note", t("offlineToken")));
-	const retry = el("button", "btn btn-primary", t("refresh"));
-	retry.type = "button";
-	retry.addEventListener("click", () => void refresh({ force: true }));
-	card.append(retry);
+	card.append(btn(t("refresh"), "btn-primary", () => refresh({ force: true }), false));
 }
 
-/* ---------------- 头部与总览 ---------------- */
+/* ---------------- 外壳（头部 / 左栏） ---------------- */
 
 function renderHead() {
 	$("app-title").textContent = t("title");
 	$("btn-refresh").textContent = t("refresh");
 	$("btn-settings").textContent = "⚙ " + t("settings");
+	$("privacy-note").textContent = t("privacy");
 	const snap = S.snap;
 	$("host-path").textContent = snap ? t("hostConfig") + "： " + snap.api.hostConfigPath : "";
 	const sel = $("host-select");
@@ -406,11 +486,11 @@ function renderHead() {
 		for (const c of snap.api.candidates) {
 			const opt = document.createElement("option");
 			opt.value = c.path;
-			opt.textContent = `${c.label}（${c.serverCount ?? "?"} 个服务） ${shortPath(c.path)}`;
+			opt.textContent = `${c.label}（${c.serverCount ?? "?"}） ${shortPath(c.path)}`;
 			opt.selected = c.path === snap.api.hostConfigPath;
 			sel.append(opt);
 		}
-		sel.hidden = false;
+		sel.hidden = snap.api.candidates.length <= 1;
 	} else {
 		sel.hidden = true;
 	}
@@ -426,139 +506,682 @@ function renderHead() {
 
 function shortPath(p) {
 	const s = String(p || "");
-	return s.length > 46 ? "…" + s.slice(-44) : s;
+	return s.length > 44 ? "…" + s.slice(-42) : s;
 }
 
-function renderTabs() {
-	for (const btn of $("tabs").children) {
-		const view = btn.dataset.view;
-		btn.textContent = view === "inventory" ? t("tabInventory") : view === "add" ? t("tabAdd") : t("tabAdapters");
-		btn.classList.toggle("active", S.view === view);
+function attentionItems() {
+	const snap = S.snap;
+	const items = [];
+	if (!snap) return items;
+	if (snap.reload?.needsReload) items.push({ kind: "reload", dot: "warn", text: t("itemReload") });
+	for (const a of snap.adapters?.adapters || []) {
+		if (a.status === "draft") items.push({ kind: "domain", domain: "adapter:" + a.name, dot: "warn", text: t("itemDraft", { title: a.title || a.name }), meta: a.mcpServer || "" });
 	}
-	$("view-inventory").hidden = S.view !== "inventory";
-	$("view-add").hidden = S.view !== "add";
-	$("view-adapters").hidden = S.view !== "adapters";
-	$("view-settings").hidden = S.view !== "settings";
+	const un = (snap.adapters?.unmanaged || []).length;
+	if (un) items.push({ kind: "view", view: "inventory", dot: "warn", text: t("itemUnmanaged", { n: un }) });
+	const dis = (snap.servers || []).filter((s) => !s.enabled).length;
+	if (dis) items.push({ kind: "view", view: "inventory", dot: "bad", text: t("itemDisabled", { n: dis }) });
+	return items;
+}
+
+function domainList() {
+	const snap = S.snap;
+	if (!snap) return [];
+	const doms = [
+		{ id: "chrome", title: t("domChrome"), mcp: "chrome-devtools", count: Object.keys(snap.chrome?.profiles || {}).length },
+		{ id: "tasks", title: t("domTasks"), mcp: "chrome-devtools", count: (snap.tasks || []).length },
+	];
+	for (const a of snap.adapters?.adapters || []) {
+		doms.push({ id: "adapter:" + a.name, title: a.title || a.name, mcp: a.mcpServer || null, adapter: a, count: (a.entries || []).length, draft: a.status === "draft" });
+	}
+	return doms;
+}
+
+function renderRail() {
+	$("rail-group-title").textContent = t("railGroup1");
+	$("rail-group2-title").textContent = t("railGroup2");
+	$("rail-dash").textContent = t("dash");
+	$("rail-detail").textContent = t("detail");
+	$("rail-inventory").textContent = t("inventory");
+	$("rail-add").textContent = t("add");
+	$("rail-settings").textContent = t("settings");
+	const snap = S.snap;
+	const att = attentionItems();
+	$("cnt-dash").textContent = att.length ? String(att.length) : "";
+	const doms = domainList();
+	const total = doms.reduce((n, d) => n + d.count, 0);
+	const drafts = doms.filter((d) => d.draft).length;
+	$("cnt-detail").textContent = snap ? String(total) : "";
+	$("cnt-draft").textContent = drafts ? drafts + " " + (S.locale === "zh" ? "草稿" : "draft") : "";
+	$("cnt-inventory").textContent = snap ? String(snap.servers.length) : "";
+	for (const b of $("rail").querySelectorAll(".rail-btn")) b.classList.toggle("active", b.dataset.view === S.view);
+	$("search-row").hidden = !(S.view === "detail" || S.view === "inventory");
+	$("search-input").placeholder = t("searchPlaceholder");
 }
 
 function renderAll() {
 	renderDot();
 	renderHead();
-	renderTabs();
+	renderRail();
+	if (S.online === "offline") renderOfflineCard();
+	for (const v of ["dash", "detail", "inventory", "add", "settings"]) $("view-" + v).hidden = S.view !== v;
+	if (S.view === "dash") renderDash();
+	if (S.view === "detail") renderDetail();
 	if (S.view === "inventory") renderInventory();
 	if (S.view === "add") renderAddView();
-	if (S.view === "adapters") renderAdapters();
 	if (S.view === "settings") renderSettings();
+}
+
+/* ---------------- 控制台 ---------------- */
+
+function renderDash() {
+	const wrap = $("view-dash");
+	wrap.replaceChildren();
+	if (!S.snap) {
+		wrap.append(el("p", "hint", "—"));
+		return;
+	}
+	wrap.append(legendRow());
+
+	const att = attentionItems();
+	const attCard = el("div", "card");
+	attCard.append(el("h2", "card-title", t("needAttention") + " " + att.length));
+	if (!att.length) attCard.append(el("p", "hint", t("nothingAttention")));
+	for (const item of att) {
+		const row = el("div", "dash-item");
+		row.append(el("span", "dot row-dot " + item.dot));
+		row.append(el("span", "grow", item.text));
+		if (item.meta) row.append(el("span", "meta", item.meta));
+		if (item.kind === "reload") row.append(btn(t("markReloaded"), "btn-outline", markReloaded));
+		row.addEventListener("click", (e) => {
+			if (e.target.tagName === "BUTTON") return;
+			if (item.kind === "domain") {
+				S.view = "detail";
+				S.detailDomain = item.domain;
+			} else if (item.kind === "view") S.view = item.view;
+			renderAll();
+		});
+		attCard.append(row);
+	}
+	wrap.append(attCard);
+
+	const servers = S.snap.servers || [];
+	const srvCard = el("div", "card");
+	srvCard.append(el("h2", "card-title", t("dashServers") + " " + servers.length));
+	srvCard.append(el("p", "section-note", t("serversSummary", { total: servers.length, on: servers.filter((s) => s.enabled).length })));
+	wrap.append(srvCard);
+
+	for (const d of domainList()) {
+		const card = el("div", "card");
+		const head = el("div", "card-head");
+		head.append(el("h2", "card-title", d.title + " " + d.count));
+		if (d.draft) head.append(el("span", "badge b-draft", "draft"));
+		const link = btn(t("manageDomain"), "btn-ghost", () => {
+			S.view = "detail";
+			S.detailDomain = d.id;
+			renderAll();
+		});
+		head.append(link);
+		card.append(head);
+		for (const r of dashDomainRows(d).slice(0, 5)) card.append(r);
+		wrap.append(card);
+	}
+}
+
+function legendRow() {
+	const row = el("div", "legend");
+	for (const [cls, label] of [["ok", "●"], ["warn", "●"], ["bad", "●"]]) {
+		row.append(el("span", "dot row-dot " + cls));
+	}
+	row.append(el("span", "", t("legend")));
+	return row;
+}
+
+function dashDomainRows(d) {
+	const snap = S.snap;
+	const rows = [];
+	const mk = (dot, name, sub, meta) => {
+		const row = el("div", "dash-item");
+		row.append(el("span", "dot row-dot " + dot));
+		const g = el("span", "grow");
+		g.append(el("span", "", name));
+		if (sub) g.append(el("span", "meta", " · " + sub));
+		row.append(g);
+		if (meta) row.append(el("span", "meta", meta));
+		row.addEventListener("click", () => {
+			S.view = "detail";
+			S.detailDomain = d.id;
+			renderAll();
+		});
+		return row;
+	};
+	if (d.id === "chrome") {
+		for (const [name, p] of Object.entries(snap.chrome?.profiles || {})) rows.push(mk(name === snap.chrome.active ? "ok" : "", name, p.mode, p.executablePath ? shortPath(p.executablePath) : p.browserUrl || ""));
+	} else if (d.id === "tasks") {
+		for (const task of snap.tasks || []) rows.push(mk("ok", task.name, (task.urls || [])[0] || "", (task.keywords || []).slice(0, 3).join(" ")));
+	} else if (d.adapter) {
+		for (const e of d.adapter.entries || []) rows.push(mk(e[d.adapter.unique || "name"] === d.adapter.active ? "ok" : "", String(e[d.adapter.unique || "name"] ?? "?"), String(e.host || e.endpoint || e.url || e.repo || ""), ""));
+	}
+	if (!rows.length) rows.push(el("p", "hint", t("noEntries")));
+	return rows;
+}
+
+/* ---------------- 连接明细（域 + 表格 + 表单） ---------------- */
+
+function matchQuery(obj) {
+	if (!S.query) return true;
+	try {
+		return JSON.stringify(obj).toLowerCase().includes(S.query.toLowerCase());
+	} catch {
+		return false;
+	}
+}
+
+function tableShell(cols) {
+	const tbl = el("div", "tbl");
+	const head = el("div", "tbl-row head");
+	for (const c of cols) head.append(el("span", c.cls || "", c.label));
+	tbl.append(head);
+	return tbl;
+}
+
+function renderDetail() {
+	const wrap = $("view-detail");
+	wrap.replaceChildren();
+	const doms = domainList();
+	if (!doms.length) {
+		wrap.append(el("p", "hint", "—"));
+		return;
+	}
+	const bar = el("div", "subtabs");
+	for (const d of doms) {
+		const b = el("button", "subtab" + (d.id === (S.detailDomain || doms[0].id) ? " active" : ""), "");
+		b.type = "button";
+		b.append(el("span", "", d.title + " "));
+		b.append(el("span", "count", String(d.count)));
+		if (d.draft) b.append(el("span", "badge b-draft", "draft"));
+		b.addEventListener("click", () => {
+			S.detailDomain = d.id;
+			S.form = null;
+			renderAll();
+		});
+		bar.append(b);
+	}
+	wrap.append(bar);
+	const active = doms.find((d) => d.id === S.detailDomain) || doms[0];
+	if (active.id === "chrome") renderChromeDomain(wrap, active);
+	else if (active.id === "tasks") renderTasksDomain(wrap, active);
+	else renderAdapterDomain(wrap, active);
+}
+
+const CHROME_FIELDS = [
+	{ key: "name", label: "name *", required: true },
+	{ key: "mode", label: "mode", type: "enum", options: ["launch", "browserUrl", "wsEndpoint"] },
+	{ key: "executablePath", label: "executablePath", wide: true },
+	{ key: "channel", label: "channel" },
+	{ key: "userDataDir", label: "userDataDir", wide: true },
+	{ key: "isolated", label: "isolated", type: "bool" },
+	{ key: "headless", label: "headless", type: "bool" },
+	{ key: "viewport", label: "viewport (1280x720)" },
+	{ key: "proxyServer", label: "proxyServer" },
+	{ key: "chromeArgs", label: "chromeArgs", type: "lines", wide: true },
+	{ key: "acceptInsecureCerts", label: "acceptInsecureCerts", type: "bool" },
+	{ key: "browserUrl", label: "browserUrl" },
+	{ key: "debugPort", label: "debugPort", type: "number" },
+	{ key: "debugUserDataDir", label: "debugUserDataDir", wide: true },
+	{ key: "wsEndpoint", label: "wsEndpoint", wide: true },
+	{ key: "description", label: "description", wide: true },
+];
+
+function renderChromeDomain(wrap, d) {
+	const card = el("div", "card");
+	card.append(el("h2", "section-title", d.title + " " + d.count));
+	card.append(el("p", "section-note", t("chromeNote")));
+	const tbl = tableShell([{ label: t("colService"), cls: "col-main" }, { label: t("colSource"), cls: "col-src" }, { label: t("colLaunch"), cls: "col-cmd" }, { label: t("colOps"), cls: "col-ops" }]);
+	for (const [name, p] of Object.entries(S.snap.chrome?.profiles || {})) {
+		if (!matchQuery({ name, ...p })) continue;
+		const row = el("div", "tbl-row");
+		const main = el("div", "col-main");
+		const nm = el("div", "row-name");
+		nm.append(el("span", "dot row-dot " + (name === S.snap.chrome.active ? "ok" : "")));
+		nm.append(el("span", "", name));
+		if (name === S.snap.chrome.active) nm.append(el("span", "badge b-hot", t("activeTag")));
+		main.append(nm);
+		if (p.description) main.append(el("span", "row-sub", p.description));
+		row.append(main);
+		const src = el("div", "col-src");
+		src.append(el("span", "badge b-kind", p.mode || "launch"));
+		src.append(el("span", "row-sub", p.channel || (p.executablePath ? shortPath(p.executablePath) : p.browserUrl || p.wsEndpoint || "")));
+		row.append(src);
+		const cmd = el("div", "col-cmd");
+		cmd.textContent = name === S.snap.chrome.active ? JSON.stringify(S.snap.chrome.renderedConfig || {}) : "—";
+		row.append(cmd);
+		const ops = el("div", "col-ops");
+		if (name !== S.snap.chrome.active) ops.append(btn(t("activate"), "btn-outline", () => act("chrome/activate", { name })));
+		ops.append(
+			btn(t("previewRender"), "btn-ghost", async () => {
+				try {
+					const r = await callAction("chrome/preview", { name });
+					showJson(r.rendered);
+				} catch (err) {
+					showStatus(errMsg(err), "error");
+				}
+			}),
+		);
+		ops.append(btn(t("edit"), "btn-ghost", () => openForm(d.id, name)));
+		ops.append(dangerBtn(t("remove"), async () => {
+			await act("chrome/remove", { name });
+		}));
+		row.append(ops);
+		tbl.append(row);
+	}
+	card.append(tbl);
+	if (S.form?.domain === d.id) card.append(buildForm(d, S.form.key));
+	else card.append(btn(t("addProfile"), "btn-outline", () => openForm(d.id, null), false));
+	wrap.append(card);
+}
+
+const TASK_FIELDS = [
+	{ key: "name", label: "name *", required: true },
+	{ key: "connection", label: "connection（跟随浏览器方案，可空）" },
+	{ key: "urls", label: "urls *（每行一个）", type: "lines", wide: true },
+	{ key: "username", label: "username" },
+	{ key: "password", label: "password", type: "password" },
+	{ key: "keywords", label: "keywords（触发词，每行一个）", type: "lines", wide: true },
+	{ key: "prompt", label: "prompt *（提示词）", type: "text", wide: true },
+	{ key: "limits", label: "limits（限制词，每行一个）", type: "lines", wide: true },
+	{ key: "notes", label: "notes", type: "text", wide: true },
+];
+
+function renderTasksDomain(wrap, d) {
+	const card = el("div", "card");
+	card.append(el("h2", "section-title", d.title + " " + d.count));
+	card.append(el("p", "section-note", t("tasksNote")));
+	const tbl = tableShell([{ label: t("colService"), cls: "col-main" }, { label: t("colLaunch"), cls: "col-cmd" }, { label: t("colOps"), cls: "col-ops" }]);
+	for (const task of S.snap.tasks || []) {
+		if (!matchQuery(task)) continue;
+		const row = el("div", "tbl-row");
+		const main = el("div", "col-main");
+		const nm = el("div", "row-name");
+		nm.append(el("span", "dot row-dot " + (task.connection ? "ok" : "")));
+		nm.append(el("span", "", task.name));
+		main.append(nm);
+		main.append(el("span", "row-sub", [(task.urls || [])[0] || "", task.connection ? "↻ " + task.connection : "", task.username ? "账号 " + task.username : ""].filter(Boolean).join(" · ")));
+		row.append(main);
+		const cmd = el("div", "col-cmd");
+		cmd.append(el("div", "", task.prompt || ""));
+		if ((task.limits || []).length) cmd.append(el("div", "row-sub warn", "边界：" + task.limits.join("；")));
+		row.append(cmd);
+		const ops = el("div", "col-ops");
+		ops.append(
+			btn(t("copyPrompt"), "btn-ghost", async () => {
+				try {
+					await navigator.clipboard.writeText(task.prompt || "");
+					showStatus(t("copied"), "ok");
+				} catch {
+					showStatus("clipboard 不可用", "warn");
+				}
+			}),
+		);
+		ops.append(btn(t("edit"), "btn-ghost", () => openForm(d.id, task.name)));
+		ops.append(dangerBtn(t("remove"), async () => {
+			await act("tasks/remove", { name: task.name });
+		}));
+		row.append(ops);
+		tbl.append(row);
+	}
+	card.append(tbl);
+	if (S.form?.domain === d.id) card.append(buildForm(d, S.form.key));
+	else card.append(btn(t("addTask"), "btn-outline", () => openForm(d.id, null), false));
+	wrap.append(card);
+}
+
+function renderAdapterDomain(wrap, d) {
+	const a = d.adapter;
+	const card = el("div", "card");
+	const head = el("div", "card-head");
+	head.append(el("h2", "section-title", a.title + " " + (a.count ?? (a.entries || []).length)));
+	head.append(el("span", "badge " + (a.hotReload ? "b-hot" : "b-cold"), a.hotReload ? t("hotNow") : t("coldNow")));
+	if (a.status === "draft") head.append(el("span", "badge b-draft", "draft"));
+	if (a.mcpServer) head.append(el("span", "badge", "MCP: " + a.mcpServer));
+	card.append(head);
+	card.append(el("p", "section-note", t("adapterNote", { effect: a.hotReload ? t("hotNow") : t("coldNow"), file: a.storeFile || "?" })));
+	if (a.description) card.append(el("p", "hint", a.description));
+
+	const listFields = a.listFields || [];
+	const tbl = tableShell([{ label: t("colService"), cls: "col-main" }, { label: t("colSource"), cls: "col-src" }, { label: t("colOps"), cls: "col-ops" }]);
+	for (const e of a.entries || []) {
+		if (!matchQuery(e)) continue;
+		const key = e[a.unique || "name"];
+		const row = el("div", "tbl-row");
+		const main = el("div", "col-main");
+		const nm = el("div", "row-name");
+		nm.append(el("span", "dot row-dot " + (key === a.active ? "ok" : "")));
+		nm.append(el("span", "", String(key ?? "?")));
+		if (key === a.active) nm.append(el("span", "badge b-hot", t("activeTag")));
+		main.append(nm);
+		const extras = listFields.filter((f) => f !== (a.unique || "name")).map((f) => `${f}: ${e[f] ?? ""}`).filter((x) => !/: $/.test(x));
+		if (extras.length) main.append(el("span", "row-sub mono", extras.join(" · ")));
+		if (e.password || e.hasCredentials) main.append(el("span", "row-sub", "密码已存"));
+		row.append(main);
+		const src = el("div", "col-src");
+		src.append(el("span", "row-sub", String(e.description || "")));
+		row.append(src);
+		const ops = el("div", "col-ops");
+		if (a.activeField && key !== a.active) ops.append(btn(t("entryActive"), "btn-outline", () => act("adapter/entry-activate", { adapter: a.name, name: key })));
+		if (a.testable) ops.append(btn(t("testConn"), "btn-outline", async () => {
+			showStatus(t("probing"), "info");
+			try {
+				const r = await callAction("adapter/entry-test", { adapter: a.name, entry: e }, 28000);
+				showJson(r);
+			} catch (err) {
+				showStatus(errMsg(err), "error");
+			}
+		}));
+		ops.append(btn(t("edit"), "btn-ghost", () => openForm(d.id, key)));
+		ops.append(dangerBtn(t("entryRemove"), async () => {
+			await act("adapter/entry-remove", { adapter: a.name, name: key });
+		}));
+		row.append(ops);
+		tbl.append(row);
+	}
+	if (!(a.entries || []).length) card.append(el("p", "hint", t("noEntries")));
+	card.append(tbl);
+	if (S.form?.domain === d.id) card.append(buildForm(d, S.form.key));
+	else card.append(btn(t("addEntry"), "btn-outline", () => openForm(d.id, null), false));
+	wrap.append(card);
+}
+
+/* ---------------- 通用表单 ---------------- */
+
+function openForm(domain, key) {
+	S.form = { domain, key };
+	renderAll();
+}
+function closeForm() {
+	S.form = null;
+	renderAll();
+}
+
+function fieldsFor(d, key) {
+	if (d.id === "chrome") return CHROME_FIELDS;
+	if (d.id === "tasks") return TASK_FIELDS;
+	return (d.adapter.fields || []).map((f) => ({ key: f.key, label: f.label, type: f.type === "string" ? "string" : f.type, required: f.required, hint: f.hint, wide: f.type === "text" }));
+}
+
+function valuesFor(d, key) {
+	if (!key) return {};
+	if (d.id === "chrome") return S.snap.chrome?.profiles?.[key] || {};
+	if (d.id === "tasks") return (S.snap.tasks || []).find((x) => x.name === key) || {};
+	const e = (d.adapter.entries || []).find((x) => String(x[d.adapter.unique || "name"]) === String(key));
+	const out = {};
+	for (const [k, v] of Object.entries(e || {})) out[k] = Array.isArray(v) ? v.join("\n") : v === true ? true : v === false ? false : v;
+	return out;
+}
+
+function buildForm(d, key) {
+	const form = el("div", "entry-form");
+	form.append(el("h3", "card-title", (key ? t("editEntry") : t("addEntry")) + " · " + d.title));
+	const grid = el("div", "form-grid");
+	form.append(grid);
+	const inputs = {};
+	for (const f of fieldsFor(d, key)) {
+		const values = valuesFor(d, key);
+		const line = el("div", "field" + (f.wide || f.type === "text" || f.type === "lines" ? " wide" : ""));
+		let input;
+		if (f.type === "enum") {
+			input = el("select", "input select");
+			for (const o of f.options || []) {
+				const opt = document.createElement("option");
+				opt.value = o;
+				opt.textContent = o;
+				input.append(opt);
+			}
+			input.value = values[f.key] || f.options[0];
+		} else if (f.type === "bool") {
+			input = el("input", null);
+			input.type = "checkbox";
+			input.checked = values[f.key] === true;
+		} else if (f.type === "lines" || f.type === "text") {
+			input = el("textarea", "input" + (f.type === "text" ? " tall" : ""));
+			input.value = Array.isArray(values[f.key]) ? values[f.key].join("\n") : values[f.key] || "";
+		} else {
+			input = el("input", "input");
+			input.type = f.type === "number" ? "number" : f.type === "password" ? "password" : "text";
+			input.value = values[f.key] === undefined || values[f.key] === null ? "" : String(values[f.key]);
+			if (f.type === "password" && values[f.key]) input.placeholder = "******（留空保持不变）";
+		}
+		inputs[f.key] = { input, spec: f };
+		line.append(el("label", "field-label", f.label), input);
+		if (f.hint) line.append(el("span", "field-hint", f.hint));
+		if (f.type === "bool") {
+			line.classList.remove("field");
+			line.className = "checkline";
+			line.append(el("span", "field-label", f.label));
+			line.insertBefore(input, line.firstChild);
+		}
+		grid.append(line);
+	}
+	const collect = () => {
+		const out = {};
+		for (const { input, spec } of Object.values(inputs)) {
+			if (spec.type === "bool") out[spec.key] = input.checked;
+			else if (spec.type === "lines") out[spec.key] = input.value.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+			else if (spec.type === "number") {
+				if (input.value !== "") out[spec.key] = Number(input.value);
+			} else if (spec.type === "password") {
+				if (input.value && input.value !== "******") out[spec.key] = input.value;
+			} else if (input.value !== "") out[spec.key] = spec.type === "text" ? input.value : input.value.trim();
+		}
+		return out;
+	};
+	const submit = async () => {
+		const body = collect();
+		if (key) body.name = key;
+		try {
+			if (d.id === "chrome") await callAction("chrome/upsert", { profile: body });
+			else if (d.id === "tasks") await callAction("tasks/upsert", { task: body });
+			else await callAction("adapter/entry-upsert", { adapter: d.adapter.name, entry: body });
+			S.form = null;
+			showStatus(t("saved"), "ok");
+			await refresh({ skipHealth: true });
+		} catch (err) {
+			showStatus(errMsg(err), "error");
+		}
+	};
+	const row = el("div", "btn-row");
+	row.append(btn(t("saveEntry"), "btn-primary", submit, false));
+	row.append(btn(t("cancel"), "btn-ghost", closeForm, false));
+	form.append(row);
+	return form;
+}
+
+async function act(name, body) {
+	try {
+		await callAction(name, body);
+		showStatus(t("statusOk"), "ok");
+		await refresh({ skipHealth: true });
+	} catch (err) {
+		showStatus(errMsg(err), "error");
+	}
+}
+async function markReloaded() {
+	await act("reload/mark", {});
+}
+function errMsg(err) {
+	return friendlyError(err) || err?.message || String(err);
+}
+function showJson(obj) {
+	const pre = el("pre", "tool-detail mono");
+	pre.textContent = typeof obj === "string" ? obj : JSON.stringify(obj, null, 2);
+	$("view-detail").prepend(pre);
+	window.setTimeout(() => pre.remove(), 30000);
+}
+function dangerBtn(label, fn) {
+	let armed = false;
+	let timer = 0;
+	const b = btn(label, "btn-danger", () => {
+		if (!armed) {
+			armed = true;
+			b.textContent = t("removeSure");
+			timer = window.setTimeout(() => {
+				armed = false;
+				b.textContent = label;
+			}, 4000);
+			return;
+		}
+		window.clearTimeout(timer);
+		void fn();
+	});
+	return b;
 }
 
 /* ---------------- 连接一览 ---------------- */
 
+function domainForServer(name) {
+	if (name === "chrome-devtools") return "chrome";
+	for (const d of domainList()) if (d.mcp === name) return d.id;
+	return null;
+}
+
 function renderInventory() {
 	const wrap = $("view-inventory");
 	wrap.replaceChildren();
-	const servers = S.snap?.servers || [];
-	if (!servers.length) {
-		wrap.append(el("p", "hint", "— " + t("adapterUnmanaged") + " —"));
-		return;
+	const snap = S.snap;
+	if (!snap) return;
+
+	const card = el("div", "card");
+	card.append(el("h2", "section-title", t("inventory") + " " + snap.servers.length));
+	const tbl = tableShell([{ label: t("colService"), cls: "col-main" }, { label: t("colSource"), cls: "col-src" }, { label: t("colLaunch"), cls: "col-cmd" }, { label: t("colOps"), cls: "col-ops" }]);
+	for (const s of snap.servers) {
+		if (!matchQuery(s)) continue;
+		const row = el("div", "tbl-row");
+		row.dataset.key = "srv-" + s.name;
+		const main = el("div", "col-main");
+		const nm = el("div", "row-name");
+		const ps = S.probeState[s.name];
+		nm.append(el("span", "dot row-dot " + (!s.enabled ? "bad" : ps === "ok" ? "ok" : ps === "fail" ? "bad" : "")));
+		nm.append(el("span", "", s.displayName && s.displayName !== s.name ? s.displayName + "（" + s.name + "）" : s.name));
+		if (!s.enabled) nm.append(el("span", "badge b-off", t("disabledTag")));
+		main.append(nm);
+		if (s.description) main.append(el("span", "row-sub", s.description));
+		if ((s.envKeys || []).length) main.append(el("span", "row-sub", "env: " + s.envKeys.join(", ")));
+		if ((s.headerKeys || []).length) main.append(el("span", "row-sub", "headers: " + s.headerKeys.join(", ")));
+		row.append(main);
+		const src = el("div", "col-src");
+		src.append(el("span", "badge " + (s.source === "host" ? "b-host" : "b-plugin"), s.source === "host" ? t("srcHost") : t("srcPlugin", { name: s.managedBy || "?" })));
+		src.append(el("span", "badge b-kind", s.kind));
+		row.append(src);
+		const cmd = el("div", "col-cmd");
+		cmd.textContent = s.command ? [s.command, ...(s.args || [])].join(" ") : s.url || "—";
+		row.append(cmd);
+		const ops = el("div", "col-ops");
+		ops.append(
+			btn(t("test"), "btn-outline", async () => {
+				const box = ensureProbeBox(row);
+				box.replaceChildren(el("p", "hint", t("probing")));
+				try {
+					const r = await callAction("mcp/probe", { name: s.name, timeoutMs: 20000 }, 28000);
+					S.probeState[s.name] = r.ok ? "ok" : "fail";
+					S.probeResults.set(s.name, r);
+					renderProbeResult(box, r);
+				} catch (err) {
+					S.probeState[s.name] = "fail";
+					box.replaceChildren(el("p", "err-text", errMsg(err)));
+				}
+			}),
+		);
+		ops.append(btn(s.enabled ? t("disable") : t("enable"), "btn-outline", () => act(s.enabled ? "mcp/disable" : "mcp/enable", { name: s.name })));
+		const dom = domainForServer(s.name);
+		if (dom) ops.append(btn(t("openDetail"), "btn-ghost", () => {
+			S.view = "detail";
+			S.detailDomain = dom;
+			renderAll();
+		}));
+		else if ((snap.adapters?.unmanaged || []).some((u) => u.name === s.name)) ops.append(btn(t("scaffold"), "btn-ghost", () => act("adapter/scaffold", { serverName: s.name })));
+		ops.append(btn(t("edit"), "btn-ghost", () => {
+			S.editing = { mode: "edit", name: s.name };
+			S.view = "add";
+			renderAll();
+		}));
+		ops.append(dangerBtn(t("remove"), async () => {
+			await act("mcp/remove", { name: s.name });
+		}));
+		row.append(ops);
+		tbl.append(row);
 	}
-	for (const s of servers) wrap.append(renderServerCard(s));
+	card.append(tbl);
+	wrap.append(card);
+
+	const un = snap.adapters?.unmanaged || [];
+	if (un.length) {
+		const pend = el("div", "card warn-card");
+		pend.append(el("h2", "section-title", t("pendingTitle") + " " + un.length));
+		pend.append(el("p", "section-note", t("pendingNote")));
+		for (const s of un) {
+			if (!matchQuery(s)) continue;
+			const row = el("div", "list-row");
+			row.append(el("span", "mono", s.name), el("span", "badge b-kind", s.kind));
+			row.append(btn(t("scaffold"), "btn-outline", () => act("adapter/scaffold", { serverName: s.name })));
+			row.append(btn(S.t === I18N.zh ? "不需要" : "Skip", "btn-ghost", () => act("adapter/dismiss", { serverName: s.name })));
+			pend.append(row);
+		}
+		wrap.append(pend);
+	}
+	const res = snap.adapters?.reserved || [];
+	if (res.length) {
+		const rv = el("div", "card small");
+		rv.append(el("h3", "card-title", t("reservedTitle")));
+		for (const r of res) rv.append(el("div", "list-row", r.server + " — " + r.reason));
+		wrap.append(rv);
+	}
+	const dis = snap.adapters?.dismissed || [];
+	if (dis.length) {
+		const dc = el("div", "card small");
+		dc.append(el("h3", "card-title", t("dismissedTitle")));
+		for (const n of dis) {
+			const row = el("div", "list-row");
+			row.append(el("span", "mono", n));
+			row.append(btn(t("restore"), "btn-ghost", () => act("adapter/restore", { serverName: n })));
+			dc.append(row);
+		}
+		wrap.append(dc);
+	}
+	const orph = snap.adapters?.orphanAdapters || [];
+	if (orph.length) {
+		const oc = el("div", "card small warn-card");
+		oc.append(el("h3", "card-title", t("orphanTitle")));
+		for (const o of orph) {
+			const row = el("div", "list-row");
+			row.append(el("span", "mono", o.mcpServer || o.name));
+			row.append(btn(t("deleteAdapter"), "btn-danger", () => act("adapter/delete", { name: o.name })));
+			oc.append(row);
+		}
+		wrap.append(oc);
+	}
+
+	const scan = el("div", "card small");
+	scan.append(el("h3", "card-title", t("scanTitle")));
+	for (const s of snap.api?.scan || []) {
+		const row = el("div", "list-row");
+		row.append(el("span", "dot row-dot " + (s.exists ? "ok" : "bad")));
+		row.append(el("span", "", s.label));
+		row.append(el("span", "badge " + (s.exists ? "b-hot" : "b-missing"), s.exists ? t("scanExists") : t("scanMissing")));
+		row.append(el("span", "mono dim", shortPath(s.path, 60)));
+		scan.append(row);
+	}
+	scan.append(el("p", "hint", t("missingHint")));
+	wrap.append(scan);
 }
 
-function renderServerCard(s) {
-	const card = el("div", "card server" + (s.enabled ? "" : " is-disabled"));
-	const head = el("div", "server-head");
-	head.append(el("span", "badge " + (s.source === "host" ? "b-host" : "b-plugin"), s.source === "host" ? t("srcHost") : t("srcPlugin") + (s.managedBy ? ": " + s.managedBy : "")));
-	head.append(el("span", "badge b-kind", s.kind));
-	head.append(el("span", "server-name", s.displayName && s.displayName !== s.name ? s.displayName + "（" + s.name + "）" : s.name));
-	if (!s.enabled) head.append(el("span", "badge b-off", t("disabledTag")));
-	if (s.description) head.append(el("span", "server-desc", s.description));
-	card.append(head);
-
-	const detail = el("div", "server-detail mono");
-	if (s.command) detail.append(el("div", "sv-line", [s.command, ...(s.args || [])].join(" ")));
-	if (s.url) detail.append(el("div", "sv-line", s.url));
-	if ((s.envKeys || []).length) detail.append(el("div", "sv-line dim", t("envKeys") + ": " + s.envKeys.join(", ")));
-	if ((s.headerKeys || []).length) detail.append(el("div", "sv-line dim", "headers: " + s.headerKeys.join(", ")));
-	card.append(detail);
-
-	const ops = el("div", "server-ops");
-	const mk = (label, cls, fn) => {
-		const b = el("button", "btn btn-xs " + (cls || ""), label);
-		b.type = "button";
-		b.addEventListener("click", () => void fn());
-		ops.append(b);
-		return b;
-	};
-	mk(t("test"), "btn-outline", async () => {
-		const box = ensureProbeBox(card);
-		box.replaceChildren(el("p", "hint", t("probing")));
-		try {
-			const r = await callAction("mcp/probe", { name: s.name, timeoutMs: 20000 }, 28000);
-			S.probeResults.set(s.name, r);
-			renderProbeResult(box, r);
-		} catch (err) {
-			box.replaceChildren(el("p", "err-text", friendlyError(err) || err?.message || String(err)));
-		}
-	});
-	mk(s.enabled ? t("disable") : t("enable"), "btn-outline", async () => {
-		try {
-			await callAction(s.enabled ? "mcp/disable" : "mcp/enable", { name: s.name });
-			showStatus(t("statusOk"), "ok");
-			await refresh({ skipHealth: true });
-		} catch (err) {
-			showStatus(friendlyError(err) || err?.message || err, "error");
-		}
-	});
-	mk(t("scaffold"), "btn-ghost", async () => {
-		try {
-			const r = await callAction("adapter/scaffold", { serverName: s.name });
-			showStatus(t("statusOk") + " → " + (r.title || r.scaffolded));
-			S.view = "adapters";
-			await refresh({ skipHealth: true });
-		} catch (err) {
-			const m = friendlyError(err) || err?.message || String(err);
-			if (/已存在/.test(m)) {
-				S.view = "adapters";
-				await refresh({ skipHealth: true });
-			} else showStatus(m, "error");
-		}
-	});
-	mk(t("edit"), "btn-ghost", () => {
-		S.editing = { mode: "edit", name: s.name };
-		S.view = "add";
-		renderAll();
-	});
-	let armed = false;
-	const delBtn = mk(t("remove"), "btn-danger", async () => {
-		if (!armed) {
-			armed = true;
-			delBtn.textContent = "⚠ " + t("remove");
-			delBtn.title = t("removeConfirm");
-			window.setTimeout(() => {
-				armed = false;
-				delBtn.textContent = t("remove");
-				delBtn.title = "";
-			}, 4000);
-			return;
-		}
-		try {
-			await callAction("mcp/remove", { name: s.name });
-			await refresh({ skipHealth: true });
-		} catch (err) {
-			showStatus(friendlyError(err) || err?.message || String(err), "error");
-		}
-	});
-	card.append(ops);
-	return card;
-}
-
-function ensureProbeBox(card) {
-	let box = card.querySelector(".probe-box");
+function ensureProbeBox(row) {
+	const key = row.dataset.key || "";
+	let box = row.parentElement.querySelector('.probe-box[data-for="' + key + '"]');
 	if (!box) {
 		box = el("div", "probe-box");
-		card.append(box);
+		box.dataset.for = key;
+		row.after(box);
 	}
-	box.hidden = false;
 	return box;
 }
 
@@ -584,11 +1207,10 @@ function renderProbeResult(box, r) {
 		chip.type = "button";
 		chip.title = tool.description || "";
 		chip.addEventListener("click", () => {
-			const pre = box.querySelector(".tool-detail");
-			if (pre) pre.remove();
+			const old = box.querySelector(".tool-detail");
+			if (old) old.remove();
 			const detail = el("pre", "tool-detail mono");
-			const body = { name: tool.name, description: tool.description, inputSchema: tool.schema };
-			detail.textContent = JSON.stringify(body, null, 2);
+			detail.textContent = JSON.stringify({ name: tool.name, description: tool.description, inputSchema: tool.schema }, null, 2);
 			box.append(detail);
 		});
 		chips.append(chip);
@@ -601,8 +1223,7 @@ function renderProbeResult(box, r) {
 
 function fieldRow(label, node, hint) {
 	const row = el("div", "field");
-	row.append(el("label", "field-label", label));
-	row.append(node);
+	row.append(el("label", "field-label", label), node);
 	if (hint) row.append(el("span", "field-hint", hint));
 	return row;
 }
@@ -626,46 +1247,46 @@ function renderAddView() {
 		opt.textContent = k;
 		transport.append(opt);
 	}
-	transport.value = editing?.kind || "stdio";
+	transport.value = editing?.url ? (editing.kind === "sse" ? "sse" : "http") : "stdio";
 
 	const command = el("input", "input");
 	command.type = "text";
 	command.placeholder = "node / python / npx.cmd / C:\\…\\server.exe";
-	const args = el("textarea", "input textarea");
+	const args = el("textarea", "input");
 	args.placeholder = t("argsHint");
-	const env = el("textarea", "input textarea");
+	const env = el("textarea", "input");
 	env.placeholder = t("envHint");
 	const url = el("input", "input");
 	url.type = "text";
 	url.placeholder = "http(s)://…";
-	const headers = el("textarea", "input textarea");
+	const headers = el("textarea", "input");
 	headers.placeholder = t("headersHint");
 	const timeout = el("input", "input");
 	timeout.type = "number";
-	timeout.placeholder = "12000";
 	const desc = el("input", "input");
 	desc.type = "text";
 
-	card.append(
-		fieldRow(t("name"), name),
-		fieldRow(t("transport"), transport),
-		fieldRow(t("command"), command),
-		fieldRow(t("args"), args, t("argsHint")),
-		fieldRow("env", env, t("envHint")),
-		fieldRow(t("url"), url),
-		fieldRow("headers", headers, t("headersHint")),
-		fieldRow(t("timeout"), timeout),
-		fieldRow(t("description"), desc),
-	);
-
-	const stdioFields = [command, args, env].map((n) => n.closest(".field"));
-	const httpFields = [url, headers].map((n) => n.closest(".field"));
+	const stdioBox = el("div", "form-grid");
+	stdioBox.append(fieldRow(t("command"), command), fieldRow(t("args"), args, t("argsHint")), fieldRow("env", env, t("envHint")));
+	const httpBox = el("div", "form-grid");
+	httpBox.append(fieldRow(t("url"), url), fieldRow("headers", headers, t("headersHint")));
+	card.append(fieldRow(t("name"), name), fieldRow(t("transport"), transport), stdioBox, httpBox, fieldRow(t("timeout"), timeout), fieldRow(t("description"), desc));
 	const syncKind = () => {
 		const isStdio = transport.value === "stdio";
-		stdioFields.forEach((f) => (f.hidden = !isStdio));
-		httpFields.forEach((f) => (f.hidden = isStdio));
+		stdioBox.hidden = !isStdio;
+		httpBox.hidden = isStdio;
 	};
 	transport.addEventListener("change", syncKind);
+
+	if (editing) {
+		command.value = editing.command || "";
+		args.value = (editing.args || []).join("\n");
+		url.value = editing.url || "";
+		desc.value = editing.description || "";
+		if ((editing.envKeys || []).length) env.placeholder = "现有 env：" + editing.envKeys.join(", ") + "（留空保持不变）";
+		if ((editing.headerKeys || []).length) headers.placeholder = "现有 headers：" + editing.headerKeys.join(", ");
+	}
+	syncKind();
 
 	const collect = () => {
 		const body = { name: name.value.trim(), timeout: timeout.value ? Number(timeout.value) : undefined, description: desc.value.trim() || undefined };
@@ -694,295 +1315,73 @@ function renderAddView() {
 
 	const resultBox = el("div", "probe-box");
 	const btnRow = el("div", "btn-row");
-	const mkBtn = (label, cls, fn) => {
-		const b = el("button", "btn " + cls, label);
-		b.type = "button";
-		b.addEventListener("click", () => void fn());
-		btnRow.append(b);
-		return b;
-	};
-	mkBtn(t("probeFirst"), "btn-outline", async () => {
-		let body;
-		try {
-			body = collect();
-		} catch (err) {
-			return showStatus(err?.message || err, "error");
-		}
-		resultBox.replaceChildren(el("p", "hint", t("probing")));
-		try {
-			const cfg = { ...body };
-			delete cfg.name;
-			delete cfg.timeout;
-			delete cfg.description;
-			const r = await callAction("mcp/probe", { config: cfg, timeoutMs: 20000 }, 28000);
-			renderProbeResult(resultBox, r);
-		} catch (err) {
-			resultBox.replaceChildren(el("p", "err-text", friendlyError(err) || err?.message || String(err)));
-		}
-	});
-	mkBtn(t("save"), "btn-primary", async () => {
-		let body;
-		try {
-			body = collect();
-		} catch (err) {
-			return showStatus(err?.message || err, "error");
-		}
-		try {
-			if (editing) await callAction("mcp/update", body);
-			else await callAction("mcp/add", { ...body, overwrite: overwrite.checked });
-			S.editing = null;
-			S.view = "inventory";
-			showStatus(t("saved"), "ok");
-			await refresh({ skipHealth: true });
-		} catch (err) {
-			showStatus(friendlyError(err) || err?.message || String(err), "error");
-		}
-	});
-	const overwrite = el("input", "checkbox");
+	btnRow.append(
+		btn(t("probeFirst"), "btn-outline", async () => {
+			let body;
+			try {
+				body = collect();
+			} catch (err) {
+				return showStatus(err?.message || err, "error");
+			}
+			resultBox.replaceChildren(el("p", "hint", t("probing")));
+			try {
+				const cfg = { ...body };
+				delete cfg.name;
+				delete cfg.timeout;
+				delete cfg.description;
+				const r = await callAction("mcp/probe", { config: cfg, timeoutMs: 20000 }, 28000);
+				renderProbeResult(resultBox, r);
+			} catch (err) {
+				resultBox.replaceChildren(el("p", "err-text", errMsg(err)));
+			}
+	 }, false),
+	);
+	btnRow.append(
+		btn(t("save"), "btn-primary", async () => {
+			let body;
+			try {
+				body = collect();
+			} catch (err) {
+				return showStatus(err?.message || err, "error");
+			}
+			try {
+				if (editing) await callAction("mcp/update", body);
+				else await callAction("mcp/add", { ...body, overwrite: overwrite.checked });
+				S.editing = null;
+				S.view = "inventory";
+				showStatus(t("saved"), "ok");
+				await refresh({ skipHealth: true });
+			} catch (err) {
+				showStatus(errMsg(err), "error");
+			}
+	 }, false),
+	);
+	const overwrite = el("input");
 	overwrite.type = "checkbox";
 	const ovRow = el("label", "checkline");
 	ovRow.append(overwrite, el("span", "field-label", t("overwrite")));
 	card.append(btnRow, ovRow, resultBox);
 	wrap.append(card);
 
-	if (editing) {
-		command.value = editing.command || "";
-		args.value = (editing.args || []).join("\n");
-		url.value = editing.url || "";
-		desc.value = editing.description || "";
-		transport.value = editing.url ? (editing.kind === "sse" ? "sse" : "http") : "stdio";
-		if ((editing.envKeys || []).length) env.placeholder = "现有 env：" + editing.envKeys.join(", ") + "（留空保持不变）";
-		if ((editing.headerKeys || []).length) headers.placeholder = "现有 headers：" + editing.headerKeys.join(", ");
-	}
-	syncKind();
-
 	if (!editing) {
 		const imp = el("div", "card form-card");
 		imp.append(el("h2", "card-title", t("importTitle")));
 		imp.append(el("p", "hint", t("importHint")));
-		const ta = el("textarea", "input textarea tall");
+		const ta = el("textarea", "input tall");
 		imp.append(ta);
-		const btn = el("button", "btn btn-primary", t("importBtn"));
-		btn.type = "button";
-		btn.addEventListener("click", async () => {
-			try {
-				const r = await callAction("mcp/import-json", { json: ta.value, overwrite: true });
-				showStatus(t("imported", { added: (r.added || []).join(",") || "0", skipped: (r.skipped || []).join(",") || "0" }), "ok");
-				await refresh({ skipHealth: true });
-			} catch (err) {
-				showStatus(friendlyError(err) || err?.message || String(err), "error");
-			}
-		});
-		imp.append(btn);
+		imp.append(
+			btn(t("importBtn"), "btn-primary", async () => {
+				try {
+					const r = await callAction("mcp/import-json", { json: ta.value, overwrite: true });
+					showStatus(t("imported", { added: (r.added || []).join(",") || "0", skipped: (r.skipped || []).join(",") || "0" }), "ok");
+					await refresh({ skipHealth: true });
+				} catch (err) {
+					showStatus(errMsg(err), "error");
+				}
+		 }, false),
+		);
 		wrap.append(imp);
 	}
-}
-
-/* ---------------- 连接方案（schema 驱动） ---------------- */
-
-function renderAdapters() {
-	const wrap = $("view-adapters");
-	wrap.replaceChildren();
-	const ad = S.snap?.adapters;
-	if (!ad) return;
-
-	if ((ad.unmanaged || []).length) {
-		const card = el("div", "card");
-		card.append(el("h2", "card-title", t("adapterUnmanaged")));
-		for (const s of ad.unmanaged) {
-			const row = el("div", "list-row");
-			row.append(el("span", "mono", s.name), el("span", "badge b-kind", s.kind));
-			const b = el("button", "btn btn-xs btn-outline", t("scaffold"));
-			b.type = "button";
-			b.addEventListener("click", async () => {
-				try {
-					await callAction("adapter/scaffold", { serverName: s.name });
-					await refresh({ skipHealth: true });
-				} catch (err) {
-					showStatus(friendlyError(err) || err?.message || String(err), "error");
-				}
-			});
-			row.append(b);
-			const d = el("button", "btn btn-xs btn-ghost", t("adapterDismiss"));
-			d.type = "button";
-			d.addEventListener("click", async () => {
-				try {
-					await callAction("adapter/dismiss", { serverName: s.name });
-					await refresh({ skipHealth: true });
-				} catch (err) {
-					showStatus(friendlyError(err) || err?.message || String(err), "error");
-				}
-			});
-			row.append(d);
-			card.append(row);
-		}
-		wrap.append(card);
-	}
-
-	if ((ad.dismissed || []).length) {
-		const card = el("div", "card small");
-		card.append(el("h3", "card-title", t("adapterDismissedNote")));
-		for (const n of ad.dismissed) {
-			const row = el("div", "list-row");
-			row.append(el("span", "mono", n));
-			const b = el("button", "btn btn-xs btn-ghost", t("adapterRestore"));
-			b.type = "button";
-			b.addEventListener("click", async () => {
-				try {
-					await callAction("adapter/restore", { serverName: n });
-					await refresh({ skipHealth: true });
-				} catch (err) {
-					showStatus(friendlyError(err) || err?.message || String(err), "error");
-				}
-			});
-			row.append(b);
-			card.append(row);
-		}
-		wrap.append(card);
-	}
-
-	for (const adapter of ad.adapters || []) {
-		wrap.append(renderAdapterCard(adapter));
-	}
-
-	if ((ad.orphanAdapters || []).length) {
-		const card = el("div", "card small warn-card");
-		card.append(el("h3", "card-title", t("adapterOrphan")));
-		for (const o of ad.orphanAdapters) {
-			const row = el("div", "list-row");
-			row.append(el("span", "mono", o.mcpServer || o.name));
-			const b = el("button", "btn btn-xs btn-danger", t("adapterDelete"));
-			b.type = "button";
-			b.addEventListener("click", async () => {
-				try {
-					await callAction("adapter/delete", { name: o.name });
-					await refresh({ skipHealth: true });
-				} catch (err) {
-					showStatus(friendlyError(err) || err?.message || String(err), "error");
-				}
-			});
-			row.append(b);
-			card.append(row);
-		}
-		wrap.append(card);
-	}
-}
-
-function renderAdapterCard(adapter) {
-	const card = el("div", "card adapter");
-	const head = el("div", "list-row");
-	head.append(el("span", "adapter-title", adapter.title || adapter.name));
-	head.append(el("span", "badge " + (adapter.hotReload ? "b-hot" : "b-cold"), adapter.hotReload ? t("adapterHot") : t("adapterCold")));
-	if (adapter.status === "draft") head.append(el("span", "badge b-draft", "draft"));
-	card.append(head);
-	if (adapter.description) card.append(el("p", "hint", adapter.description));
-	if (adapter.storeFile) card.append(el("p", "hint mono dim", t("adapterStoreFile") + ": " + shortPath(adapter.storeFile)));
-
-	const listFields = adapter.listFields || [];
-	if ((adapter.entries || []).length) {
-		const table = el("div", "entry-table");
-		const headRow = el("div", "entry-row head");
-		for (const f of listFields) headRow.append(el("span", "cell", f));
-		headRow.append(el("span", "cell", ""));
-		table.append(headRow);
-		for (const entry of adapter.entries) {
-			const row = el("div", "entry-row");
-			for (const f of listFields) row.append(el("span", "cell mono", String(entry[f] ?? "")));
-			const cell = el("span", "cell ops");
-			const small = (label, cls, fn) => {
-				const b = el("button", "btn btn-xs " + cls, label);
-				b.type = "button";
-				b.addEventListener("click", () => void fn());
-				cell.append(b);
-			};
-			if (adapter.activeField) small(entry[adapter.unique || "name"] === adapter.active ? t("adapterActive") : t("adapterActivate"), entry[adapter.unique || "name"] === adapter.active ? "btn-ghost" : "btn-outline", async () => {
-				try {
-					await callAction("adapter/entry-activate", { adapter: adapter.name, name: entry[adapter.unique || "name"] });
-					await refresh({ skipHealth: true });
-				} catch (err) {
-					showStatus(friendlyError(err) || err?.message || String(err), "error");
-				}
-			});
-			small(t("remove"), "btn-danger", async () => {
-				try {
-					await callAction("adapter/entry-remove", { adapter: adapter.name, name: entry[adapter.unique || "name"] });
-					await refresh({ skipHealth: true });
-				} catch (err) {
-					showStatus(friendlyError(err) || err?.message || String(err), "error");
-				}
-			});
-			row.append(cell);
-			table.append(row);
-		}
-		card.append(table);
-	} else {
-		card.append(el("p", "hint", t("adapterNoEntries")));
-	}
-
-	const formHead = el("button", "btn btn-xs btn-outline", t("adapterAddEntry"));
-	formHead.type = "button";
-	const form = el("div", "entry-form");
-	form.hidden = true;
-	formHead.addEventListener("click", () => (form.hidden = !form.hidden));
-	card.append(formHead, form);
-
-	const inputs = {};
-	for (const f of adapter.fields || []) {
-		const input = el(f.type === "boolean" ? "input" : "input", "input");
-		input.type = f.type === "boolean" ? "checkbox" : f.type === "number" ? "number" : "text";
-		if (f.type === "password") input.type = "password";
-		inputs[f.key] = input;
-		const line = el("div", "field");
-		line.append(el("label", "field-label", f.label || f.key), input);
-		if (f.hint) line.append(el("span", "field-hint", f.hint));
-		form.append(line);
-	}
-	const collectEntry = () => {
-		const out = {};
-		for (const f of adapter.fields || []) {
-			const input = inputs[f.key];
-			if (!input) continue;
-			if (f.type === "boolean") out[f.key] = input.checked;
-			else if (f.type === "number") {
-				if (input.value !== "") out[f.key] = Number(input.value);
-			} else if (input.value !== "") out[f.key] = input.value.trim();
-		}
-		return out;
-	};
-	const btns = el("div", "btn-row");
-	const save = el("button", "btn btn-sm btn-primary", t("adapterSave"));
-	save.type = "button";
-	save.addEventListener("click", async () => {
-		try {
-			const r = await callAction("adapter/entry-upsert", { adapter: adapter.name, entry: collectEntry() });
-			showStatus(t("saved") + " " + (r.saved || ""));
-			for (const input of Object.values(inputs)) if (input.type !== "checkbox") input.value = "";
-			await refresh({ skipHealth: true });
-		} catch (err) {
-			showStatus(friendlyError(err) || err?.message || String(err), "error");
-		}
-	});
-	btns.append(save);
-	if (adapter.testable) {
-		const testBox = el("div", "probe-box");
-		const test = el("button", "btn btn-sm btn-outline", t("adapterTest"));
-		test.type = "button";
-		test.addEventListener("click", async () => {
-			testBox.replaceChildren(el("p", "hint", "…"));
-			try {
-				const r = await callAction("adapter/entry-test", { adapter: adapter.name, entry: collectEntry() }, 28000);
-				const pre = el("pre", "tool-detail mono");
-				pre.textContent = JSON.stringify(r, null, 2);
-				testBox.replaceChildren(pre);
-			} catch (err) {
-				testBox.replaceChildren(el("p", "err-text", friendlyError(err) || err?.message || String(err)));
-			}
-		});
-		btns.append(test);
-		testBox && btns.append(testBox);
-	}
-	form.append(btns);
-	return card;
 }
 
 /* ---------------- 设置 ---------------- */
@@ -994,7 +1393,7 @@ function renderSettings() {
 	const themeCard = el("div", "card");
 	themeCard.append(el("h2", "card-title", t("settingThemeTitle")));
 	const themeSel = el("select", "input select");
-	for (const [v, label] of [["auto", t("themeAuto")], ["light", t("themeLight")], ["dark", t("themeDark")]]) {
+	for (const [v, label] of [["auto", t("themeAuto")], ["light", t("themeLight")], ["dark", t("themeDark")], ["terminal", t("themeTerminal")]]) {
 		const opt = document.createElement("option");
 		opt.value = v;
 		opt.textContent = label;
@@ -1012,35 +1411,38 @@ function renderSettings() {
 	themeCard.append(themeSel);
 	wrap.append(themeCard);
 
-	const card = el("div", "card");
-	card.append(el("h2", "card-title", t("settingTokenTitle")));
-	card.append(el("p", "hint", t("settingTokenHint")));
+	const tokenCard = el("div", "card");
+	tokenCard.append(el("h2", "card-title", t("settingTokenTitle")));
+	tokenCard.append(el("p", "hint", t("settingTokenHint")));
 	const input = el("input", "input mono");
 	input.type = "text";
 	input.value = S.token || "";
-	const save = el("button", "btn btn-sm btn-primary", t("settingTokenSave"));
-	save.type = "button";
-	save.addEventListener("click", async () => {
-		S.token = input.value.trim();
-		try {
-			if (S.token) await P().storage.set(TOKEN_KEY, { token: S.token });
-			else await P().storage.remove(TOKEN_KEY);
-		} catch {
-			/* storage 失败也不阻塞 */
-		}
-		showStatus(S.token ? t("settingTokenSaved") : t("settingTokenCleared"), "ok");
-		await refresh({ force: true });
-	});
-	card.append(fieldRow("token", input), save);
-	wrap.append(card);
+	tokenCard.append(fieldRow("token", input));
+	tokenCard.append(
+		btn(t("settingTokenSave"), "btn-primary", async () => {
+			S.token = input.value.trim();
+			try {
+				if (S.token) await P().storage.set(TOKEN_KEY, { token: S.token });
+				else await P().storage.remove(TOKEN_KEY);
+			} catch {
+				/* ignore */
+			}
+			showStatus(S.token ? t("settingTokenSaved") : S.t === I18N.zh ? "令牌已清除。" : "Token cleared.", "ok");
+			await refresh({ force: true });
+	 }, false),
+	);
+	wrap.append(tokenCard);
 
 	const serverCard = el("div", "card");
 	serverCard.append(el("h2", "card-title", t("settingServerTitle")));
 	serverCard.append(el("p", "hint", t("settingServerHint")));
-	serverCard.append(el("code", "offline-cmd", t("offlineCmd")));
-	if (S.snap) {
-		serverCard.append(el("p", "hint mono", "API v" + (S.snap.panel?.version || "?") + " · pid " + (S.snap.panel?.pid || "?") + " · " + shortPath(S.snap.dataHome)));
-	}
+	serverCard.append(el("p", "hint", t("settingStartManual")));
+	serverCard.append(el("code", "offline-cmd", "npm run api"));
+	serverCard.append(el("p", "hint", t("settingStop")));
+	serverCard.append(el("code", "offline-cmd", "npm run api:stop"));
+	serverCard.append(el("p", "hint", t("settingAutostart")));
+	serverCard.append(el("code", "offline-cmd", t("settingAutostartCmd")));
+	if (S.snap) serverCard.append(el("p", "hint mono dim", `API v${S.snap.panel?.version || "?"} · pid ${S.snap.panel?.pid || "?"} · ${shortPath(S.snap.dataHome, 60)}`));
 	wrap.append(serverCard);
 
 	const privacy = el("div", "card");
@@ -1069,25 +1471,23 @@ async function boot() {
 	}
 	await loadAndApplyTheme();
 
-	for (const btn of $("tabs").children) {
-		btn.addEventListener("click", () => {
-			S.view = btn.dataset.view;
+	for (const b of $("rail").querySelectorAll(".rail-btn")) {
+		b.addEventListener("click", () => {
+			S.view = b.dataset.view;
 			S.editing = null;
+			S.form = null;
 			renderAll();
 		});
 	}
-	$("btn-refresh").addEventListener("click", () => void refresh({ force: true }));
+	$("btn-refresh").addEventListener("click", () => refresh({ force: true }));
 	$("btn-settings").addEventListener("click", () => {
 		S.view = "settings";
 		renderAll();
 	});
-	$("btn-reloaded").addEventListener("click", async () => {
-		try {
-			await callAction("reload/mark", {});
-			await refresh({ skipHealth: true });
-		} catch (err) {
-			showStatus(friendlyError(err) || err?.message || String(err), "error");
-		}
+	$("btn-reloaded").addEventListener("click", markReloaded);
+	$("search-input").addEventListener("input", (e) => {
+		S.query = e.target.value.trim();
+		if (S.view === "detail" || S.view === "inventory") renderAll();
 	});
 	$("host-select").addEventListener("change", async (e) => {
 		try {
@@ -1095,7 +1495,7 @@ async function boot() {
 			showStatus(t("hostSwitched"), "ok");
 			await refresh({ skipHealth: true });
 		} catch (err) {
-			showStatus(friendlyError(err) || err?.message || String(err), "error");
+			showStatus(errMsg(err), "error");
 			renderHead();
 		}
 	});
@@ -1108,12 +1508,13 @@ async function boot() {
 					S.locale = loc;
 					S.t = I18N[loc];
 					document.documentElement.lang = loc === "zh" ? "zh-CN" : "en";
+					renderAll();
 				}
 			}
 		});
 	}
 
-	renderAll(); // 先把外壳文案渲染到位，再去连后端（连不上也能进设置页）
+	renderAll();
 	await refresh({ force: true });
 }
 

@@ -64,6 +64,17 @@ export function getHostConfigPath() {
   return HOST_CONFIG_DEFAULT;
 }
 
+/** 扫描来源清单：面板展示“从哪里识别到这些 MCP”，缺失时用户能自查 */
+export function scanSources() {
+  const host = getHostConfigPath();
+  const pluginFile = path.join(path.dirname(host), "plugins", "installed_plugins_v2.json");
+  return [
+    { kind: "host", label: "宿主 mcpServers 配置", path: host, exists: existsSync(host) },
+    { kind: "plugins", label: "插件清单（自带 MCP）", path: pluginFile, exists: existsSync(pluginFile) },
+    { kind: "data", label: "登记表数据目录", path: DATA_HOME, exists: existsSync(DATA_HOME) },
+  ];
+}
+
 /** 已知宿主的候选配置文件：存在且能解析出 mcpServers 的才进列表 */
 export function hostConfigCandidates() {
   const raw = [

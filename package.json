@@ -1,6 +1,6 @@
 {
   "name": "mcp-manager",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "MCP 连接管理：登记表驱动的 MCP 配置中心 + 本地 Web 面板 + 只读 MySQL 服务，可挂进 Qoder / Claude Desktop / Cursor 等任何 MCP 宿主",
   "license": "MIT",
   "type": "module",
@@ -10,6 +10,7 @@
   },
   "scripts": {
     "api": "node src/api-server.mjs",
+    "api:stop": "node src/api-server.mjs --stop",
     "panel": "node scripts/dev-panel.mjs",
     "hub": "node src/hub-server.mjs",
     "db": "node src/db-server.mjs",

@@ -2,6 +2,20 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.1.0] - 2026-11-05
+
+### 新增
+- **pi 扩展自动拉起 API**（`pi-extension/mcp-api-autostart.ts`）：每次 pi 会话启动时探活 8737，不在则 detached spawn；`scripts/install-pi-extension.cmd` 一键安装；会话内 `/mcp-api status|start|stop` 手动管理；仓库路径解析 env `MCP_MANAGER_REPO` → `~/.mcp-manager/repo.txt` → 内置候选
+- `npm run api:stop`（`--stop`）：读 api-ready.json 向运行中的实例发送停止
+- 端口冲突自愈：重复启动检测到同端口是自己 → 静默退出；被其它程序占用 → 明确提示换端口
+- 面板 UI 重做（对齐旧 Web 面板层级）：控制台（需要处理项 + 各域摘要）/ 连接明细（浏览器方案、抓取任务、每个连接方案适配器都是独立子页，表格 + 行内表单增删改）/ 连接一览（表格化：来源/类型/启动方式/操作，探活结果行内展开）；全局搜索框；扫描来源卡片（存在/缺失 + 找不到预期 MCP 的排查指引）
+- 外观主题新增「终端风（类 pi）」；暗色主题改为蓝灰分层不再死黑；主题持久化
+- snapshot 新增 `api.scan`（扫描源清单）；一对多：每个 MCP 下属条目（浏览器方案/数据库/仓库等）在连接明细里展开管理
+
+### 变更
+- 删除类按钮改为两步确认（首次点击变「确认删除?」，4 秒内二次点击才执行），不再依赖 window.confirm
+- 离线引导卡同时给出手动启动与 pi 扩展自启两条命令
+
 ## [1.0.0] - 2026-11-05
 
 > 首个正式发布：从本版本起按语义化版本走 1.x；此前的 1.2–1.4 是 Qoder 插件时代的内部演进记录，保留在下方便于回溯。

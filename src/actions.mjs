@@ -23,6 +23,7 @@ import {
   saveProfile,
   saveTask,
   saveState,
+  scanSources,
   setHostServer,
   snapshot,
   writeHostConfig,
@@ -257,7 +258,7 @@ export const actions = {
     return {
       ...snap,
       adapters: adaptersPayload(),
-      api: { hostConfigPath: getHostConfigPath(), candidates: hostConfigCandidates() },
+      api: { hostConfigPath: getHostConfigPath(), candidates: hostConfigCandidates(), scan: scanSources() },
     };
   },
 
