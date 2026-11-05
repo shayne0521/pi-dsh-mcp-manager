@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "active": "生产-告警回调",
+  "entries": {
+    "生产-告警回调": {
+      "name": "生产-告警回调",
+      "endpoint": "https://api.example.com/hooks/alert",
+      "method": "POST",
+      "active": true,
+      "description": "占位示例，token 请留在你自己的数据目录里，不要提交"
+    },
+    "预发-告警回调": {
+      "name": "预发-告警回调",
+      "endpoint": "https://staging.example.com/hooks/alert",
+      "method": "POST",
+      "active": false,
+      "description": "切换＝把 active 挪过来；带 --config 的服务改完要 /mcp reload"
+    }
+  }
+}

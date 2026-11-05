@@ -1,0 +1,25 @@
+{
+  "name": "webhook",
+  "title": "外部 API 端点",
+  "description": "样例适配器：给一个按 env 传地址的 HTTP 型 MCP 维护多套端点。engine=json，条目只落登记表，接进 MCP 由 Agent 完成。",
+  "mcpServer": "webhook",
+  "engine": "json",
+  "hotReload": false,
+  "status": "ready",
+  "collection": "entries",
+  "activeField": "active",
+  "unique": "name",
+  "testable": false,
+  "listFields": ["endpoint", "method", "description"],
+  "fields": [
+    { "key": "name", "label": "端点名 *", "type": "string", "required": true, "placeholder": "生产-告警回调" },
+    { "key": "endpoint", "label": "地址 *", "type": "string", "required": true, "placeholder": "https://api.example.com/hooks/alert" },
+    { "key": "method", "label": "方法", "type": "select", "options": ["POST", "GET", "PUT"] },
+    { "key": "token", "label": "Bearer Token", "type": "password", "writeOnly": true, "hint": "只写盘，界面与接口都不回显原文；编辑时留空＝保留已存的" },
+    { "key": "active", "label": "当前使用", "type": "boolean" },
+    { "key": "description", "label": "备注", "type": "textarea" }
+  ],
+  "warnings": [
+    "engine=json：保存条目不会让 MCP 立刻改地址，还要 Agent 把活动条目写进该服务的 env/args 并 reload"
+  ]
+}

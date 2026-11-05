@@ -1,0 +1,22 @@
+# 依赖与构建产物
+node_modules/
+*.tgz
+npm-debug.log*
+
+# 本地运行时产物（登记表在用户目录，不在仓库里，这里只兜住误放）
+data/
+*.local
+
+# 环境与凭据：任何带口令的登记表都不许进仓库
+.env
+.env.*
+!.env.example
+*.secret.json
+backups/
+
+# 编辑器与系统
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp

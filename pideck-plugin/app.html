@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>MCP 管理台</title>
+		<link rel="stylesheet" href="styles.css" />
+	</head>
+	<body>
+		<div class="page">
+			<header class="page-head">
+				<div class="head-left">
+					<h1 class="page-title" id="app-title"></h1>
+					<p class="page-sub" id="host-path"></p>
+				</div>
+				<div class="head-right">
+					<span id="svc-dot" class="dot" data-state="unknown"></span>
+					<span id="svc-text" class="svc-text"></span>
+					<select id="host-select" class="input select" hidden></select>
+					<button id="btn-refresh" class="btn btn-outline" type="button"></button>
+					<button id="btn-settings" class="btn btn-ghost" type="button"></button>
+				</div>
+			</header>
+
+			<div id="reload-banner" class="banner warn" hidden>
+				<span id="reload-text"></span>
+				<button id="btn-reloaded" class="btn btn-outline btn-xs" type="button"></button>
+			</div>
+
+			<div id="offline-card" class="offline-card" hidden></div>
+
+			<nav class="tabs" id="tabs">
+				<button class="tab active" data-view="inventory" type="button"></button>
+				<button class="tab" data-view="add" type="button"></button>
+				<button class="tab" data-view="adapters" type="button"></button>
+			</nav>
+
+			<div id="status" class="status" role="status" hidden></div>
+
+			<main id="view-inventory" class="view"></main>
+			<main id="view-add" class="view" hidden></main>
+			<main id="view-adapters" class="view" hidden></main>
+			<main id="view-settings" class="view" hidden></main>
+		</div>
+		<script type="module" src="app.js"></script>
+	</body>
+</html>

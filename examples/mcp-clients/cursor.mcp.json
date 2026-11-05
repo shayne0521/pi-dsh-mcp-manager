@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "mcp-hub": {
+      "command": "node",
+      "args": ["/ABS/PATH/mcp-manager/src/hub-server.mjs"],
+      "env": {
+        "MCP_MANAGER_HOME": "/Users/YOU/.mcp-manager",
+        "MCP_HOST_SETTINGS_PATH": "/Users/YOU/.cursor/mcp.json"
+      }
+    },
+    "db-manager": {
+      "command": "node",
+      "args": ["/ABS/PATH/mcp-manager/src/db-server.mjs"],
+      "env": { "MCP_MANAGER_HOME": "/Users/YOU/.mcp-manager" }
+    }
+  }
+}

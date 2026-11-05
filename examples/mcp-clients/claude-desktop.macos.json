@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "mcp-hub": {
+      "command": "node",
+      "args": ["/Users/YOU/path/mcp-manager/src/hub-server.mjs"],
+      "env": {
+        "MCP_MANAGER_HOME": "/Users/YOU/.mcp-manager",
+        "MCP_HOST_SETTINGS_PATH": "/Users/YOU/Library/Application Support/Claude/claude_desktop_config.json"
+      }
+    },
+    "db-manager": {
+      "command": "node",
+      "args": ["/Users/YOU/path/mcp-manager/src/db-server.mjs"],
+      "env": { "MCP_MANAGER_HOME": "/Users/YOU/.mcp-manager" }
+    }
+  }
+}

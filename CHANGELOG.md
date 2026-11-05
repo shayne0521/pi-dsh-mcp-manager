@@ -1,0 +1,70 @@
+# 更新日志
+
+格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
+
+## [1.0.0] - 2026-11-05
+
+> 首个正式发布：从本版本起按语义化版本走 1.x；此前的 1.2–1.4 是 Qoder 插件时代的内部演进记录，保留在下方便于回溯。
+
+### 新增
+- **PiDeck 宿主插件包 `pideck-plugin/`**：桌面端内直接打开的 MCP 管理面板（扫描/探活/热启停/表单化增删/schema 驱动配置界面）；只申请 `network.local` 权限，固定访问 `127.0.0.1:8737`，打开即连不再需要起 web 端/问 Agent
+- `src/api-server.mjs`：固定端口（默认 8737）常驻 API，token 可选（缺省自动生成到 `~/.mcp-manager/api-token.json`），默认不自动退出；同时保留传统浏览器面板
+- `src/mcp-probe.mjs`：MCP 探活引擎，stdio（spawn + 换行分隔 JSON-RPC initialize/tools/list）、Streamable HTTP（含 mcp-session-id）、旧版 HTTP+SSE 三种传输；结果裁剪到宿主 1MiB 预算内，失败返 error+hint
+- `src/actions.mjs`：panel / api 共用的业务动作表；新动作 `mcp/probe`、`mcp/enable`、`mcp/disable`（启停存 `_disabledMcpServers`，不丢配置）、`mcp/import-json`、`host/candidates`、`host/use`（宿主配置文件热切换）、`reload/state`、`snapshot`
+- `registry`：候选宿主扫描（Qoder/Claude Desktop/Claude Code/Cursor/Windsurf/Pi）；`hostConfigOverride` 优先级最高；`collectServers` 带 `enabled/url/headerKeys`；reload 指纹纳入停用表
+- `npm run api`；`npm run check` 新增 API 冒烟：真实 stdio 探活（fixture MCP 握手拿工具表）、enable/disable 往返、JSON 导入、候选扫描
+
+### 变更
+- `panel-server.mjs` 改为复用 `actions.mjs`（行为不变，代码单源）；`MCP_HOST_SETTINGS_PATH` 不再是宿主选择的唯一途径
+- 面板/API 响应限制对齐 PiDeck 宿主插件预算：POST ≤256KiB、响应 ≤1MiB（snapshot 超限自动瘦身）
+
+## [1.4.0] - 2026-10-19
+
+### 变更
+- 面板四个编辑表单从 `<details>` 折叠改成原生 `<dialog>` 模态：`Esc` / 「关闭 ✕」/「取消」三条退出路径，焦点自动落在第一个字段并锁在层内，打开时背景滚动锁定（`body:has(dialog[open])`）
+- 删除类操作从 `confirm()` 换成同层的 promise 版 `ask()`（`#ask`），确认按钮用危险色，取消与 `Esc` 都走 reject 分支
+- 表头改为 `position: sticky` 贴住视口顶部（配合 `border-collapse: separate` + `inset box-shadow` 画出下边框，避免合并边框在 sticky 下消失）
+
+## [1.3.0] - 2026-10-19
+
+### 新增
+- 仓库化打包：`runtime/` 改名 `src/`，根目录补 `package.json`、`.gitignore`、`.editorconfig`、`LICENSE`(MIT)、`CHANGELOG.md`、`CONTRIBUTING.md`、`SECURITY.md`
+- `docs/`：架构、宿主接入、适配器 schema、面板说明四篇
+- `examples/`：`env.example` + Qoder/Claude Desktop/Cursor/通用宿主的 `mcpServers` 片段 + 一份可直接抄的适配器样例
+- `agent/AGENTS.md`：给非 Qoder 宿主的等价使用说明（含四条硬性安全规则）
+- `.github/`：issue/PR 模板与 CI（`node --check` + `npm run check`，Node 18/20/22）
+- `npm run db` 起 `db-manager`；`scripts/check.mjs` 的口令检查改成通用扫描（递归找 `password|secret|token|api_key` 字段），不再依赖某台机器的真实口令
+
+### 变更
+- 数据目录默认从 `~/.qoder-mcp-manager` 改为 **`~/.mcp-manager`**；仍可用 `MCP_MANAGER_HOME` 指回旧目录
+- 宿主配置路径新增 **`MCP_HOST_SETTINGS_PATH`**（`QODER_SETTINGS_PATH` 降级为别名），非 Qoder 宿主必须显式设置
+- 面板与工具描述里的 "Qoder" 措辞改成宿主中立说法；`.mcp.json` 的 `MCP_HUB_BUILD` 升到 `2026-10-19-generic`
+- `node_modules` 不再随包分发，改为 `npm install` 装 `mysql2`
+
+## [1.2.0] - 2026-10-16
+
+### 新增
+- 面板前端拆成独立 `index.html` / `theme.css` / `app.js`，服务端每次请求重读文件（改 UI 刷新即生效）
+- 三视图信息架构：控制台 / 连接明细 / 连接一览，控制台行内「编辑」跳转并高亮对应行
+- 根 `package.json` + `npm run panel|hub|check`、`scripts/dev-panel.mjs`、`scripts/check.mjs`
+- 深浅双主题 + 台头切换；主题记进 `state.json.panelTheme`，换端口也不丢
+
+### 修复
+- 跳转高亮误命中隐藏视图里的同 `data-stamp` 行
+- 测试结果重绘整页导致表单输入丢失（改为只重绘该行单元格）
+- 7 个表单控件缺 `for=`，控制台报可访问性问题
+
+## [1.1.0] - 2026-10-16
+
+### 新增
+- **适配器层**：面板由 schema 驱动。`scaffold_adapter` 按未接管 MCP 的 `command/args/env` 生成草稿表单与登记表，新增 MCP 不再改 UI 代码
+- 数据库连接区支持面板内**真实测试连接**（返回耗时与 MySQL/MariaDB 版本）
+- `get_snapshot`、`start_panel` / `panel_status` / `stop_panel`，hub 工具扩到 30 个
+
+## [1.0.0] - 2026-10-15
+
+### 新增
+- 把 `chrome-devtools-manager` 与 `mysql-db-manager` 两个 skill 做成插件：`mcp-hub`（零依赖）+ `db-manager`
+- 登记表数据层（`registry.mjs`）：原子写盘、写前备份、Chrome 配置渲染、reload 指纹
+- 本地可写 Web 面板（127.0.0.1 + 令牌 + 空闲自动退出）
+- 三个 SKILL.md 与 Canvas 只读快照模板

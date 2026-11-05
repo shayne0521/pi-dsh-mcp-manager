@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MCP 连接台</title>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search).get("theme");
+  var server = "%%THEME%%";
+  var local = null;
+  try { local = localStorage.getItem("mcpPanelTheme"); } catch (e) {}
+  var t = q || server || local || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+  document.documentElement.dataset.theme = (t === "light" || t === "dark") ? t : "dark";
+})();
+</script>
+<link rel="stylesheet" href="theme.css">
+</head>
+<body>
+<header class="mast">
+  <div>
+    <h1>MCP 连接台</h1>
+    <p class="where" id="where"></p>
+  </div>
+  <div class="tools"><button class="txt" id="themeBtn" data-act="theme">浅色</button></div>
+  <div id="reloadStrip"></div>
+</header>
+
+<div class="wrap">
+  <nav class="rail" aria-label="视图">
+    <p class="rl">连接台</p>
+    <button class="nav" data-act="go" data-v="console">控制台<i id="c-console"></i></button>
+    <button class="nav" data-act="go" data-v="detail">连接明细<i id="c-detail"></i></button>
+    <button class="nav" data-act="go" data-v="inventory">连接一览<i id="c-inventory"></i></button>
+  </nav>
+
+  <main>
+    <!-- 控制台 -->
+    <section class="view" id="view-console">
+      <div class="vh"><h2>这一台现在的状态</h2><span class="crumb" id="stamp"></span></div>
+      <p class="sub">灯：绿=通或已启用，琥珀=草稿或指向别处，红=连不上，蓝=待你处理。点任意一行进入对应的连接明细。</p>
+      <div id="console"></div>
+    </section>
+
+    <!-- 连接明细 -->
+    <section class="view" id="view-detail" hidden>
+      <div class="vh"><h2>连接明细</h2><span class="crumb" id="crumb"></span></div>
+      <div class="seg" id="tabs"></div>
+      <div id="detail"></div>
+    </section>
+
+    <!-- 连接一览 -->
+    <section class="view" id="view-inventory" hidden>
+      <div class="vh"><h2>连接一览</h2><span class="crumb">已安装的 MCP</span></div>
+      <p class="sub">这一节写的是宿主配置文件，每次写入前都会在 <code>backups</code> 目录留一份副本；改完要重载一次。</p>
+      <div class="sh"><h4>已安装</h4><span class="n" id="mcpCount"></span><span class="sp"><button class="pri" data-act="openMcp">新增 MCP 服务</button></span></div>
+      <dialog class="ed" id="mcpForm" aria-labelledby="mcpFormT">
+        <div class="dlg-h"><h3 id="mcpFormT">填写 MCP 服务</h3><button class="txt x" data-act="dlgClose" aria-label="关闭">关闭 ✕</button></div>
+        <div class="dlg-b">
+        <div class="grid">
+          <div><label for="m_name">服务名 <span class="req">必填</span></label><input id="m_name"><p class="hint">会作为工具名前缀，用小写字母和连字符</p></div>
+          <div><label for="m_cmd">启动命令</label><input id="m_cmd" placeholder="node / npx / 绝对路径"><p class="hint">本地进程方式时填</p></div>
+          <div><label for="m_url">服务地址</label><input id="m_url" placeholder="http://127.0.0.1:8931/mcp"><p class="hint">远程 http/sse 方式时填，与命令二选一</p></div>
+          <div><label for="m_type">远程协议</label><select id="m_type"><option value="">本地进程</option><option value="streamable-http">streamable-http</option><option value="sse">sse</option></select></div>
+          <div><label for="m_timeout">超时（毫秒）</label><input id="m_timeout" placeholder="60000"></div>
+          <div><label for="m_desc">备注</label><input id="m_desc"></div>
+        </div>
+        <label for="m_args">参数（每行一个，按顺序）</label><textarea id="m_args"></textarea>
+        </div>
+        <div class="dlg-f"><button class="pri" data-act="saveMcp">保存</button><button data-act="saveMcp" data-over="1">同名则覆盖</button><span class="note">写入后需重载一次</span><span class="sp2"><button data-act="dlgClose">取消</button></span></div>
+      </dialog>
+      <table><thead><tr><th>服务</th><th>来源</th><th>启动方式</th><th></th></tr></thead><tbody id="mcpBody"></tbody></table>
+
+      <div id="unBox"></div>
+    </section>
+  </main>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<dialog class="ask" id="ask" aria-labelledby="askT">
+  <div class="dlg-h"><h3 id="askT">确认</h3></div>
+  <div class="dlg-b"><p id="askBody"></p></div>
+  <div class="dlg-f"><button class="del" id="askOk">确认删除</button><button data-act="dlgClose">取消</button></div>
+</dialog>
+
+<script src="app.js"></script>
+</body>
+</html>
+
