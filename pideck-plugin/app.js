@@ -135,7 +135,7 @@ const I18N = {
 		themeDark: "暗色",
 		themeTerminal: "终端风格（类 pi）",
 		settingTokenTitle: "API 访问令牌",
-		settingTokenHint: "与服务端 ~/.mcp-manager/api-token.json 里的 token 一致即可。留空 = 服务端未启用鉴权（--no-token）。",
+		settingTokenHint: "在文件资源管理器地址栏粘贴 %USERPROFILE%\\.mcp-manager 回车，用记事本打开 api-token.json；把 token 值（或整段文件内容）粘进这里保存即可。留空 = 服务端未启用鉴权（--no-token）。",
 		settingTokenSave: "保存令牌",
 		settingTokenSaved: "令牌已保存到本机插件存储（明文）。",
 		settingServerTitle: "本地服务与自启",
@@ -274,7 +274,7 @@ const I18N = {
 		themeDark: "Dark",
 		themeTerminal: "Terminal (pi-like)",
 		settingTokenTitle: "API token",
-		settingTokenHint: "Must match ~/.mcp-manager/api-token.json. Empty = server started with --no-token.",
+		settingTokenHint: "Paste %USERPROFILE%\\.mcp-manager into Explorer's address bar, open api-token.json in Notepad; paste the token value (or the whole file) here. Empty = server started with --no-token.",
 		settingTokenSave: "Save token",
 		settingTokenSaved: "Token saved to local plugin storage (plaintext).",
 		settingServerTitle: "Local service & autostart",
@@ -1431,6 +1431,14 @@ function renderSettings() {
 	tokenCard.append(
 		btn(t("settingTokenSave"), "btn-primary", async () => {
 			S.token = input.value.trim();
+			if (S.token.startsWith("{")) {
+				try {
+					S.token = String(JSON.parse(S.token)?.token || "").trim();
+					input.value = S.token;
+				} catch {
+					/* 不是 JSON 就当裸 token 用 */
+				}
+			}
 			try {
 				if (S.token) await P().storage.set(TOKEN_KEY, { token: S.token });
 				else await P().storage.remove(TOKEN_KEY);
