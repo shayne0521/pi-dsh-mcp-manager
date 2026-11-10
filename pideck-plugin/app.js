@@ -441,22 +441,32 @@ async function refresh(opts = {}) {
 		}
 		S.snap = await getSnapshot();
 		S.online = "ok";
+		window.clearTimeout(autoRetry); // 连上了就停掉自动重连
 	} catch (err) {
 		const m = String(err?.message || "");
 		if (m === "__offline__") {
 			S.online = "offline";
+			scheduleAutoRetry(); // 离线期间每 8 秒自动重试，后端一起来面板就活
 		} else {
 			S.online = "error";
 			const friendly = friendlyError(err);
 			if (friendly !== null) {
 				showStatus(friendly || m || err, "error");
 				if (err instanceof ApiError && /token|令牌/i.test(m)) S.view = "settings";
+			} else {
+				scheduleAutoRetry();
 			}
 		}
 	} finally {
 		S.busy = false;
 	}
 	renderAll();
+}
+
+let autoRetry = 0;
+function scheduleAutoRetry() {
+	window.clearTimeout(autoRetry);
+	autoRetry = window.setTimeout(() => refresh({ force: true }), 8000);
 }
 
 function renderOfflineCard() {
