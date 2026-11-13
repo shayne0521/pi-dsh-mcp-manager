@@ -199,6 +199,12 @@ body { margin: 0; background: var(--mm-bg-app); color: var(--mm-text-1); font-fa
 .chip { font-family: var(--mm-mono); font-size: var(--mm-fs-micro); padding: 3px 10px; border-radius: 999px; border: 1px solid var(--mm-border-subtle); background: var(--mm-bg-muted); color: var(--mm-text-2); cursor: pointer; }
 .chip:hover { background: var(--mm-bg-hover); }
 .tool-detail, .stderr { margin: 0; font-family: var(--mm-mono); font-size: var(--mm-fs-micro); background: var(--mm-bg-muted); border-radius: var(--mm-radius-sm); padding: 8px 10px; white-space: pre-wrap; word-break: break-all; max-height: 260px; overflow: auto; }
+/* 行内测试状态胶囊 */
+.tstat { font-size: var(--mm-fs-micro); padding: 3px 10px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+.tstat.running { color: var(--mm-text-3); background: var(--mm-bg-muted); animation: tstat-pulse 1.1s ease-in-out infinite; }
+.tstat.ok { color: var(--mm-success); background: color-mix(in srgb, var(--mm-success) 12%, var(--mm-bg-muted)); }
+.tstat.fail { color: var(--mm-danger); background: color-mix(in srgb, var(--mm-danger) 12%, var(--mm-bg-muted)); }
+@keyframes tstat-pulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
 .err-text { color: var(--mm-danger); font-size: var(--mm-fs-caption); margin: 0; }
 .ok-text { color: var(--mm-success); font-weight: 650; }
 .hint { font-size: var(--mm-fs-caption); color: var(--mm-text-3); margin: 0; }

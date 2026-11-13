@@ -96,6 +96,11 @@ const I18N = {
 		copyPrompt: "复制提示词",
 		copied: "已复制到剪贴板",
 		testConn: "测试连接",
+		connecting: "连接中…",
+		testOk: "连接成功！延迟 {ms}ms（点我看日志）",
+		testOkTools: "连接成功！延迟 {ms}ms · {n} 工具（点我看日志）",
+		testFail: "连接失败！（点我展开日志）",
+		logToggle: "点击展开/收起日志",
 		testProbe: "探活",
 		lastProbe: "上次探活",
 		entryActive: "激活",
@@ -241,6 +246,11 @@ const I18N = {
 		copyPrompt: "Copy prompt",
 		copied: "Copied to clipboard",
 		testConn: "Test",
+		connecting: "Connecting…",
+		testOk: "Connected! {ms}ms (click for log)",
+		testOkTools: "Connected! {ms}ms · {n} tools (click for log)",
+		testFail: "Failed! (click for log)",
+		logToggle: "Click to toggle log",
 		testProbe: "Probe",
 		lastProbe: "last probe",
 		entryActive: "Activate",
@@ -316,6 +326,7 @@ const S = {
 	probeState: {}, // serverName → "ok"|"fail"
 	probeResults: new Map(),
 	form: null, // {domain, key} 打开中的编辑表单
+	testState: new Map(), // key → {status:'running'|'ok'|'fail', detail, open}
 };
 
 const t = (k, vars) => {
@@ -337,6 +348,38 @@ function btn(label, cls, fn, small = true) {
 	b.type = "button";
 	b.addEventListener("click", () => void fn());
 	return b;
+}
+
+/** 行内测试状态胶囊：无状态返回 null；点击展开/收起日志 */
+function testChipEl(key) {
+	const st = S.testState.get(key);
+	if (!st) return null;
+	const chip = el("span", "tstat " + st.status);
+	if (st.status === "running") chip.textContent = t("connecting");
+	else if (st.status === "ok") {
+		const ms = st.detail?.latencyMs ?? st.detail?.durationMs ?? "?";
+		chip.textContent = st.detail?.tools ? t("testOkTools", { ms, n: st.detail.toolCount ?? st.detail.tools.length }) : t("testOk", { ms });
+	} else chip.textContent = t("testFail") + (st.detail?.error ? " · " + String(st.detail.error).slice(0, 40) : "");
+	chip.title = t("logToggle");
+	chip.addEventListener("click", () => {
+		st.open = !st.open;
+		renderAll();
+	});
+	return chip;
+}
+
+/** 把一次异步测试接到行胶囊：running → ok/fail，自动重绘 */
+async function runRowTest(key, fn) {
+	S.testState.set(key, { status: "running", detail: null, open: false });
+	renderAll();
+	let r;
+	try {
+		r = await fn();
+	} catch (err) {
+		r = { ok: false, error: errMsg(err) };
+	}
+	S.testState.set(key, { status: r && r.ok === false ? "fail" : "ok", detail: r, open: false });
+	renderAll();
 }
 
 /* ---------------- API 层：串行队列 + 错误映射 ---------------- */
@@ -891,21 +934,24 @@ function renderAdapterDomain(wrap, d) {
 		row.append(src);
 		const ops = el("div", "col-ops");
 		if (a.activeField && key !== a.active) ops.append(btn(t("entryActive"), "btn-outline", () => act("adapter/entry-activate", { adapter: a.name, name: key })));
-		if (a.testable) ops.append(btn(t("testConn"), "btn-outline", async () => {
-			showStatus(t("probing"), "info");
-			try {
-				const r = await callAction("adapter/entry-test", { adapter: a.name, entry: e }, 28000);
-				showJson(r);
-			} catch (err) {
-				showStatus(errMsg(err), "error");
-			}
-		}));
+		if (a.testable) {
+			const tk = "ad:" + a.name + "|" + key;
+			const chip = testChipEl(tk);
+			if (chip) ops.append(chip);
+			ops.append(btn(t("testConn"), "btn-outline", () => runRowTest(tk, () => callAction("adapter/entry-test", { adapter: a.name, entry: e }, 28000))));
+		}
 		ops.append(btn(t("edit"), "btn-ghost", () => openForm(d.id, key)));
 		ops.append(dangerBtn(t("entryRemove"), async () => {
 			await act("adapter/entry-remove", { adapter: a.name, name: key });
 		}));
 		row.append(ops);
 		tbl.append(row);
+		const st = a.testable ? S.testState.get("ad:" + a.name + "|" + key) : null;
+		if (st?.open) {
+			const pre = el("pre", "tool-detail mono");
+			pre.textContent = JSON.stringify(st.detail, null, 2);
+			tbl.append(pre);
+		}
 	}
 	if (!(a.entries || []).length) card.append(el("p", "hint", t("noEntries")));
 	card.append(tbl);
@@ -1224,19 +1270,14 @@ function hostsOverviewCard(snap) {
 			row.append(el("span", "badge b-kind", s.kind));
 			if (!s.enabled) row.append(el("span", "badge b-off", t("disabledTag")));
 			row.append(el("span", "grow dim mono", s.command ? [s.command, ...(s.args || [])].join(" ") : s.url || ""));
+			const chip = testChipEl(pk);
+			if (chip) row.append(chip);
 			row.append(
-				btn(t("test"), "btn-outline", async () => {
-					row.append(el("span", "hint", t("probing")));
-					try {
-						const r = await callAction("mcp/probe", { name: s.name, hostPath: g.path, timeoutMs: 20000 }, 28000);
-						S.probeState[pk] = r.ok ? "ok" : "fail";
-						showStatus(t(r.ok ? "probeOk" : "probeFail") + " · " + s.name + (r.ok ? " · " + (r.toolCount ?? 0) + " " + t("tools") : " · " + (r.error || "")), r.ok ? "ok" : "error");
-					} catch (err) {
-						S.probeState[pk] = "fail";
-						showStatus(errMsg(err), "error");
-					}
-					renderAll();
-				}),
+				btn(t("test"), "btn-outline", () => runRowTest(pk, async () => {
+					const r = await callAction("mcp/probe", { name: s.name, hostPath: g.path, timeoutMs: 20000 }, 28000);
+					S.probeState[pk] = r.ok ? "ok" : "fail";
+					return r;
+				})),
 			);
 			row.append(btn(s.enabled ? t("disable") : t("enable"), "btn-outline", async () => {
 				try {
@@ -1249,6 +1290,12 @@ function hostsOverviewCard(snap) {
 				renderAll();
 			}));
 			card.append(row);
+			const st = S.testState.get(pk);
+			if (st?.open) {
+				const pre = el("pre", "tool-detail mono");
+				pre.textContent = JSON.stringify(st.detail, null, 2);
+				card.append(pre);
+			}
 		}
 	}
 	return card;
