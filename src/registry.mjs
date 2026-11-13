@@ -80,6 +80,7 @@ export function scanSources() {
 /** 已知宿主的候选配置文件：存在且能解析出 mcpServers 的才进列表 */
 export function hostConfigCandidates() {
   const raw = [
+    ["Pi (mcp.json)", path.join(HOME, ".pi", "agent", "mcp.json")],
     ["Qoder", path.join(HOME, ".qoder", "settings.json")],
     ["Qoder CLI", path.join(HOME, ".qodercli", "settings.json")],
     ["Claude Desktop", path.join(process.env.APPDATA || path.join(HOME, "AppData", "Roaming"), "Claude", "claude_desktop_config.json")],
@@ -289,6 +290,7 @@ function describeServer(name, cfg, source, plugin, enabled = true) {
   let kind = "stdio";
   if (cfg.url || cfg.serverUrl) kind = cfg.type || "http";
   else if (/streamable|sse/i.test(text)) kind = "http";
+  if (cfg.enabled === false) enabled = false;
   return {
     name,
     source,
@@ -305,6 +307,39 @@ function describeServer(name, cfg, source, plugin, enabled = true) {
     pluginEnabled: plugin ? plugin.enabled : null,
     description: cfg.description || null,
   };
+}
+
+/** 本机所有 agent 宿主的 MCP 全景：每个配置文件一组，含来源标签与启用状态 */
+export function scanHosts() {
+  const current = getHostConfigPath();
+  const groups = [];
+  for (const cand of hostConfigCandidates()) {
+    if (!cand.exists) continue;
+    let data;
+    try {
+      data = JSON.parse(readFileSync(cand.path, "utf8"));
+    } catch {
+      continue;
+    }
+    if (!data || typeof data !== "object" || !data.mcpServers || typeof data.mcpServers !== "object") continue;
+    const servers = [];
+    for (const [name, cfg] of Object.entries(data.mcpServers)) {
+      if (cfg && typeof cfg === "object") servers.push(describeServer(name, cfg, "host", null, true));
+    }
+    for (const [name, cfg] of Object.entries(data._disabledMcpServers || {})) {
+      if (data.mcpServers[name] || !cfg || typeof cfg !== "object") continue;
+      servers.push(describeServer(name, cfg, "host", null, false));
+    }
+    groups.push({
+      label: cand.label,
+      path: cand.path,
+      current: cand.path === current,
+      style: /mcp\.json$/i.test(cand.path) ? "enabled-flag" : "disabled-map",
+      count: servers.length,
+      servers,
+    });
+  }
+  return groups;
 }
 
 /** 当前生效的 MCP：宿主配置 + 被本工具停用的（enabled:false） + 已启用插件自带的服务 */

@@ -222,6 +222,7 @@ textarea.tall { min-height: 130px; }
 .form-grid .wide { grid-column: 1 / -1; }
 
 .list-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: var(--mm-fs-caption); }
+.list-row .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .adapter-title { font-weight: 650; font-size: var(--mm-fs-body); }
 .entry-form { display: flex; flex-direction: column; gap: 8px; border-top: 1px dashed var(--mm-border-subtle); padding-top: 10px; margin-top: 6px; }
 

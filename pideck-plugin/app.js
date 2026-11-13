@@ -75,6 +75,12 @@ const I18N = {
 		orphanTitle: "找不到对应 MCP 的适配器",
 		deleteAdapter: "删除适配器",
 		scanTitle: "扫描来源",
+		hostsTitle: "本机 Agent 总览（按来源分组）",
+		hostsNote: "每个 agent 的 MCP 配置各成一组；行内开关直接写回对应宿主的配置文件（写前自动备份）。",
+		currentTag: "当前读写目标",
+		setTarget: "设为读写目标",
+		scanNow: "扫描本机 MCP",
+		scanDone: "扫描完成",
 		scanExists: "存在",
 		scanMissing: "缺失",
 		missingHint: "没找到预期的 MCP？先确认右上角「宿主配置文件」选对了宿主；不在候选里的配置可把路径写进 ~/.mcp-manager/repo.txt 旁路（host/use 强制切换），或用「新增 / 导入」直接添加。",
@@ -214,6 +220,12 @@ const I18N = {
 		orphanTitle: "Adapters with no matching server",
 		deleteAdapter: "Delete adapter",
 		scanTitle: "Scan sources",
+		hostsTitle: "Local agents (grouped by source)",
+		hostsNote: "Each agent's MCP config is its own group; switches write back to that host's file (with backup).",
+		currentTag: "current target",
+		setTarget: "Set as target",
+		scanNow: "Scan local MCPs",
+		scanDone: "Scan done",
 		scanExists: "found",
 		scanMissing: "missing",
 		missingHint: "Expected MCP missing? First check the host-config selector (top right). Other configs: use Add/Import, or switch target via host/use.",
@@ -1060,6 +1072,8 @@ function renderInventory() {
 	const snap = S.snap;
 	if (!snap) return;
 
+	if (Array.isArray(snap.hosts) && snap.hosts.length) wrap.append(hostsOverviewCard(snap));
+
 	const card = el("div", "card");
 	card.append(el("h2", "section-title", t("inventory") + " " + snap.servers.length));
 	const tbl = tableShell([{ label: t("colService"), cls: "col-main" }, { label: t("colSource"), cls: "col-src" }, { label: t("colLaunch"), cls: "col-cmd" }, { label: t("colOps"), cls: "col-ops" }]);
@@ -1182,6 +1196,62 @@ function renderInventory() {
 	}
 	scan.append(el("p", "hint", t("missingHint")));
 	wrap.append(scan);
+}
+
+function hostsOverviewCard(snap) {
+	const card = el("div", "card");
+	card.append(el("h2", "section-title", t("hostsTitle") + " " + snap.hosts.length));
+	card.append(el("p", "section-note", t("hostsNote")));
+	for (const g of snap.hosts) {
+		const head = el("div", "list-row");
+		head.append(el("span", "adapter-title", g.label));
+		if (g.current) head.append(el("span", "badge b-hot", t("currentTag")));
+		head.append(el("span", "count dim", g.count + " 个"));
+		head.append(el("span", "mono dim", shortPath(g.path, 52)));
+		if (!g.current) head.append(btn(t("setTarget"), "btn-outline", () => act("host/use", { path: g.path, force: true })));
+		card.append(head);
+		if (!g.servers.length) {
+			card.append(el("p", "hint", "—"));
+			continue;
+		}
+		for (const s of g.servers) {
+			if (!matchQuery(s)) continue;
+			const row = el("div", "list-row");
+			const pk = g.path + "|" + s.name;
+			const ps = S.probeState[pk];
+			row.append(el("span", "dot row-dot " + (!s.enabled ? "bad" : ps === "ok" ? "ok" : ps === "fail" ? "bad" : "")));
+			row.append(el("span", "mono", s.name));
+			row.append(el("span", "badge b-kind", s.kind));
+			if (!s.enabled) row.append(el("span", "badge b-off", t("disabledTag")));
+			row.append(el("span", "grow dim mono", s.command ? [s.command, ...(s.args || [])].join(" ") : s.url || ""));
+			row.append(
+				btn(t("test"), "btn-outline", async () => {
+					row.append(el("span", "hint", t("probing")));
+					try {
+						const r = await callAction("mcp/probe", { name: s.name, hostPath: g.path, timeoutMs: 20000 }, 28000);
+						S.probeState[pk] = r.ok ? "ok" : "fail";
+						showStatus(t(r.ok ? "probeOk" : "probeFail") + " · " + s.name + (r.ok ? " · " + (r.toolCount ?? 0) + " " + t("tools") : " · " + (r.error || "")), r.ok ? "ok" : "error");
+					} catch (err) {
+						S.probeState[pk] = "fail";
+						showStatus(errMsg(err), "error");
+					}
+					renderAll();
+				}),
+			);
+			row.append(btn(s.enabled ? t("disable") : t("enable"), "btn-outline", async () => {
+				try {
+					await callAction(s.enabled ? "mcp/disable" : "mcp/enable", { name: s.name, hostPath: g.path });
+					showStatus(t("statusOk"), "ok");
+					await refresh({ skipHealth: true });
+				} catch (err) {
+					showStatus(errMsg(err), "error");
+				}
+				renderAll();
+			}));
+			card.append(row);
+		}
+	}
+	return card;
 }
 
 function ensureProbeBox(row) {
@@ -1453,6 +1523,14 @@ function renderSettings() {
 
 	const serverCard = el("div", "card");
 	serverCard.append(el("h2", "card-title", t("settingServerTitle")));
+	serverCard.append(
+		btn(t("scanNow"), "btn-outline", async () => {
+			await refresh({ force: true, skipHealth: true });
+			showStatus(t("scanDone"), "ok");
+			S.view = "inventory";
+			renderAll();
+		}, false),
+	);
 	serverCard.append(el("p", "hint", t("settingServerHint")));
 	serverCard.append(el("p", "hint", t("settingStartManual")));
 	serverCard.append(el("code", "offline-cmd", "npm run api"));

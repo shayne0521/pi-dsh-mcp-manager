@@ -24,6 +24,8 @@ import {
   saveTask,
   saveState,
   scanSources,
+  scanHosts,
+  backupFile,
   setHostServer,
   snapshot,
   writeHostConfig,
@@ -56,6 +58,25 @@ function assertName(name) {
   return name.trim();
 }
 
+/** 解析动作目标宿主：缺省=当前读写目标；hostPath 必须在候选清单里（防任意路径写） */
+function resolveHostFile(b) {
+  const p = String((b && b.hostPath) || "");
+  if (!p || p === getHostConfigPath()) return getHostConfigPath();
+  const cand = hostConfigCandidates().find((c) => c.path === p && c.exists);
+  if (!cand) throw new Error("hostPath 不在候选宿主配置清单里：" + p);
+  return p;
+}
+
+function isPiStyle(file) {
+  return /mcp\.json$/i.test(file);
+}
+
+function writeHostAt(file, host, reason) {
+  const backup = backupFile(file, "settings");
+  writeJson(file, host);
+  return backup;
+}
+
 /** 从请求体拼出一份标准 mcpServers 条目 */
 function buildServerConfig(b) {
   if (b.url) {
@@ -71,8 +92,9 @@ function buildServerConfig(b) {
 }
 
 /** 读取一个已登记（含停用）服务的完整配置；env/headers 原文只在服务端用，不回显 */
-function serverEntryConfig(name) {
-  const host = loadHostConfig();
+function serverEntryConfig(name, hostPath) {
+  const file = hostPath ? resolveHostFile({ hostPath }) : getHostConfigPath();
+  const host = readJson(file, {});
   const found = (host.mcpServers || {})[name] ?? (host._disabledMcpServers || {})[name];
   if (!found) throw new Error(`未找到 MCP 服务：${name}`);
   return found;
@@ -168,30 +190,48 @@ export const actions = {
     const backup = writeHostConfig(host, `remove ${name}`);
     return { removed: name, backup, reload: reloadState() };
   },
-  /** 热切换：把服务从 mcpServers 挪进 _disabledMcpServers（不删配置，随时可切回） */
+  /** 热切换：pi 风格（mcp.json）写 enabled:false；其它宿主把条目挪进 _disabledMcpServers（配置不丢，随时切回） */
   "mcp/disable": (b) => {
     const name = assertName(b.name);
-    const host = loadHostConfig();
+    const file = resolveHostFile(b);
+    const host = readJson(file, {});
     const cfg = (host.mcpServers || {})[name];
-    if (!cfg) throw new Error(host._disabledMcpServers?.[name] ? `${name} 已经是停用状态` : `未找到 MCP 服务：${name}`);
-    delete host.mcpServers[name];
-    host._disabledMcpServers = { ...(host._disabledMcpServers || {}), [name]: cfg };
-    const backup = writeHostConfig(host, `disable ${name}`);
-    return { disabled: name, backup, reload: reloadState() };
+    if (!cfg) throw new Error(`未找到 MCP 服务：${name}`);
+    if (cfg.enabled === false || host._disabledMcpServers?.[name]) throw new Error(`${name} 已经是停用状态`);
+    let backup;
+    if (isPiStyle(file)) {
+      cfg.enabled = false;
+      backup = writeHostAt(file, host, `disable ${name}`);
+    } else {
+      delete host.mcpServers[name];
+      host._disabledMcpServers = { ...(host._disabledMcpServers || {}), [name]: cfg };
+      backup = writeHostAt(file, host, `disable ${name}`);
+    }
+    return { disabled: name, hostPath: file, backup, reload: reloadState() };
   },
   "mcp/enable": (b) => {
     const name = assertName(b.name);
-    const host = loadHostConfig();
-    const cfg = (host._disabledMcpServers || {})[name];
-    if (!cfg) throw new Error(host.mcpServers?.[name] ? `${name} 已经是启用状态` : `未找到停用的 MCP 服务：${name}`);
-    delete host._disabledMcpServers[name];
-    host.mcpServers = { ...(host.mcpServers || {}), [name]: cfg };
-    const backup = writeHostConfig(host, `enable ${name}`);
-    return { enabled: name, backup, reload: reloadState() };
+    const file = resolveHostFile(b);
+    const host = readJson(file, {});
+    let backup;
+    if (isPiStyle(file)) {
+      const cfg = (host.mcpServers || {})[name];
+      if (!cfg) throw new Error(`未找到 MCP 服务：${name}`);
+      if (cfg.enabled !== false) throw new Error(`${name} 已经是启用状态`);
+      delete cfg.enabled;
+      backup = writeHostAt(file, host, `enable ${name}`);
+    } else {
+      const cfg = (host._disabledMcpServers || {})[name];
+      if (!cfg) throw new Error(host.mcpServers?.[name] ? `${name} 已经是启用状态` : `未找到停用的 MCP 服务：${name}`);
+      delete host._disabledMcpServers[name];
+      host.mcpServers = { ...(host.mcpServers || {}), [name]: cfg };
+      backup = writeHostAt(file, host, `enable ${name}`);
+    }
+    return { enabled: name, hostPath: file, backup, reload: reloadState() };
   },
-  /** 探活：{ name } 测已登记的；{ config } 测还没保存的（新增界面试连） */
+  /** 探活：{ name, hostPath? } 测已登记的；{ config } 测还没保存的（新增界面试连） */
   "mcp/probe": async (b) => {
-    const cfg = b.name ? serverEntryConfig(assertName(b.name)) : b.config;
+    const cfg = b.name ? serverEntryConfig(assertName(b.name), b.hostPath) : b.config;
     if (!cfg || typeof cfg !== "object") throw new Error("probe 需要 name 或 config");
     const r = await probeMcpServer(cfg, { timeoutMs: Number(b.timeoutMs) || 12000 });
     if (!r.ok) return r;
@@ -232,8 +272,9 @@ export const actions = {
     return { added, skipped, backup, reload: reloadState() };
   },
 
-  /* ---------------- 宿主配置文件切换 ---------------- */
+  /* ---------------- 宿主配置文件切换与本机扫描 ---------------- */
   "host/candidates": () => ({ candidates: hostConfigCandidates(), current: getHostConfigPath(), defaultPath: HOST_CONFIG_PATH }),
+  "hosts/scan": () => ({ hosts: scanHosts(), current: getHostConfigPath() }),
   "host/use": (b) => {
     const p = String(b.path || "").trim();
     if (!p) throw new Error("host/use 需要 path");
@@ -258,6 +299,7 @@ export const actions = {
     return {
       ...snap,
       adapters: adaptersPayload(),
+      hosts: scanHosts(),
       api: { hostConfigPath: getHostConfigPath(), candidates: hostConfigCandidates(), scan: scanSources() },
     };
   },

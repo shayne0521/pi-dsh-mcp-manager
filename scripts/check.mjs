@@ -164,6 +164,8 @@ const probeFail = await apost("mcp/probe", { name: "demo", timeoutMs: 4000 });
 ok("探活失败时降级返回 error+hint", probeFail.ok === true && probeFail.result?.ok === false && !!probeFail.result.error, String(probeFail.result?.error || "").slice(0, 80));
 const cand = await apost("host/candidates", {});
 ok("host/candidates 返回候选列表", cand.ok === true && Array.isArray(cand.result?.candidates) && cand.result.current.includes("settings.json"));
+const scan = await apost("hosts/scan", {});
+ok("hosts/scan 按宿主分组返回", scan.ok === true && Array.isArray(scan.result?.hosts) && scan.result.hosts.length >= 1 && scan.result.hosts.every((g) => Array.isArray(g.servers) && typeof g.label === "string" && typeof g.current === "boolean"), `groups=${scan.result?.hosts?.length}`);
 const imp = await apost("mcp/import-json", { json: JSON.stringify({ mcpServers: { "imported-demo": { command: "node", args: ["x.js"] } } }) });
 ok("JSON 导入成功", imp.ok === true && imp.result.added.includes("imported-demo"));
 await apost("mcp/remove", { name: "imported-demo" });
