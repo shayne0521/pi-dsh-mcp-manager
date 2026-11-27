@@ -96,6 +96,9 @@ const I18N = {
 		copyPrompt: "复制提示词",
 		copied: "已复制到剪贴板",
 		testConn: "测试连接",
+		syncToPi: "同步到 pi",
+		syncDone: "已同步到 pi：新增 {a} / 更新 {u}（新会话生效）",
+		importToPi: "导入当前目标到 pi",
 		connecting: "连接中…",
 		testOk: "连接成功！延迟 {ms}ms（点我看日志）",
 		testOkTools: "连接成功！延迟 {ms}ms · {n} 工具（点我看日志）",
@@ -246,6 +249,9 @@ const I18N = {
 		copyPrompt: "Copy prompt",
 		copied: "Copied to clipboard",
 		testConn: "Test",
+		syncToPi: "Sync to pi",
+		syncDone: "Synced to pi: {a} added / {u} updated (new sessions)",
+		importToPi: "Import current target to pi",
 		connecting: "Connecting…",
 		testOk: "Connected! {ms}ms (click for log)",
 		testOkTools: "Connected! {ms}ms · {n} tools (click for log)",
@@ -909,6 +915,20 @@ function renderAdapterDomain(wrap, d) {
 	head.append(el("span", "badge " + (a.hotReload ? "b-hot" : "b-cold"), a.hotReload ? t("hotNow") : t("coldNow")));
 	if (a.status === "draft") head.append(el("span", "badge b-draft", "draft"));
 	if (a.mcpServer) head.append(el("span", "badge", "MCP: " + a.mcpServer));
+	if (a.name === "mysql") {
+		head.append(
+			btn(t("syncToPi"), "btn-outline", async () => {
+				try {
+					const r = await callAction("db/sync-pi", {});
+					showStatus(t("syncDone", { a: r.added.length, u: r.updated.length }), "ok");
+					await refresh({ skipHealth: true });
+				} catch (err) {
+					showStatus(errMsg(err), "error");
+				}
+				renderAll();
+			}),
+		);
+	}
 	card.append(head);
 	card.append(el("p", "section-note", t("adapterNote", { effect: a.hotReload ? t("hotNow") : t("coldNow"), file: a.storeFile || "?" })));
 	if (a.description) card.append(el("p", "hint", a.description));
@@ -1255,6 +1275,7 @@ function hostsOverviewCard(snap) {
 		head.append(el("span", "count dim", g.count + " 个"));
 		head.append(el("span", "mono dim", shortPath(g.path, 52)));
 		if (!g.current) head.append(btn(t("setTarget"), "btn-outline", () => act("host/use", { path: g.path, force: true })));
+		if (/mcp\.json$/i.test(g.path) && !/mcp\.json$/i.test(snap.api?.hostConfigPath || "")) head.append(btn(t("importToPi"), "btn-outline", () => act("pi/apply-host", { hostPath: snap.api.hostConfigPath })));
 		card.append(head);
 		if (!g.servers.length) {
 			card.append(el("p", "hint", "—"));

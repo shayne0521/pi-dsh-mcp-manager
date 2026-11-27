@@ -5,6 +5,7 @@
 ## [1.1.0] - 2026-11-05
 
 ### 新增
+- **pi 真实配置桥接**：数据库登记表一键同步成 pi 的 `mysql-*` 服务（`db/sync-pi`，面板「数据库连接→同步到 pi」）；把当前读写目标宿主的 mcpServers 导入 pi（`pi/apply-host`，总览 Pi 组→「导入当前目标到 pi」）。同 host+port 认旧条目更新、pi 自己的 enabled 开关优先、写前自动备份；新增行自动带全套只读开关（ALLOW_* 全 false）
 - **旧数据目录自动迁移**：首次启动时把 `~/.qoder-mcp-manager` 里的数据库/浏览器/抓取任务/适配器登记表自动复制进 `~/.mcp-manager`（只补空不盖已有，幂等）；升级后不再“连接凭空消失”
 - **pi 扩展自动拉起 API**（`pi-extension/mcp-api-autostart.ts`）：每次 pi 会话启动时探活 8737，不在则 detached spawn；`scripts/install-pi-extension.cmd` 一键安装；会话内 `/mcp-api status|start|stop` 手动管理；仓库路径解析 env `MCP_MANAGER_REPO` → `~/.mcp-manager/repo.txt` → 内置候选
 - `npm run api:stop`（`--stop`）：读 api-ready.json 向运行中的实例发送停止
