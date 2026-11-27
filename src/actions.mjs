@@ -15,6 +15,7 @@ import {
   hostConfigCandidates,
   loadHostConfig,
   loadProfiles,
+  loadState,
   loadTasks,
   markReloaded,
   readJson,
@@ -86,6 +87,26 @@ function findAdapter(name) {
   const a = listAdapters()[name];
   if (!a) throw new Error(`未找到适配器：${name}`);
   return a;
+}
+
+/** 自动同步开关（服务端 state.json，默认开）：mysql 登记表增删改后自动对齐 pi */
+function autoSyncEnabled() {
+  try {
+    return loadState().autoSyncToPi !== false;
+  } catch {
+    return true;
+  }
+}
+
+function withAutoSync(adapter, r) {
+  if (adapter && adapter.name === "mysql" && autoSyncEnabled()) {
+    try {
+      r.piSync = actions["db/sync-pi"]({});
+    } catch (err) {
+      r.piSync = { ok: false, error: err?.message || String(err) };
+    }
+  }
+  return r;
 }
 
 function assertName(name) {
@@ -400,6 +421,10 @@ export const actions = {
     saveState({ panelTheme: b.value });
     return { theme: b.value };
   },
+  "settings/autosync": (b) => {
+    saveState({ autoSyncToPi: Boolean(b.on) });
+    return { autoSyncToPi: Boolean(b.on) };
+  },
 
   /* ---------------- 全量快照 ---------------- */
   snapshot: () => {
@@ -408,6 +433,7 @@ export const actions = {
       ...snap,
       adapters: adaptersPayload(),
       hosts: scanHosts(),
+      autoSyncToPi: autoSyncEnabled(),
       api: { hostConfigPath: getHostConfigPath(), candidates: hostConfigCandidates(), scan: scanSources() },
     };
   },
@@ -420,8 +446,17 @@ export const actions = {
   "adapter/delete": (b) => deleteAdapter(b.name),
   "adapter/dismiss": (b) => dismissServer(b.serverName),
   "adapter/restore": (b) => restoreServer(b.serverName),
-  "adapter/entry-upsert": (b) => upsertAdapterEntry(findAdapter(b.adapter), b.entry || b),
-  "adapter/entry-remove": (b) => removeAdapterEntry(findAdapter(b.adapter), b.name),
-  "adapter/entry-activate": (b) => activateAdapterEntry(findAdapter(b.adapter), b.name),
+  "adapter/entry-upsert": (b) => {
+    const a = findAdapter(b.adapter);
+    return withAutoSync(a, upsertAdapterEntry(a, b.entry || b));
+  },
+  "adapter/entry-remove": (b) => {
+    const a = findAdapter(b.adapter);
+    return withAutoSync(a, removeAdapterEntry(a, b.name));
+  },
+  "adapter/entry-activate": (b) => {
+    const a = findAdapter(b.adapter);
+    return withAutoSync(a, activateAdapterEntry(a, b.name));
+  },
   "adapter/entry-test": async (b) => testAdapterEntry(findAdapter(b.adapter), b.entry || {}),
 };

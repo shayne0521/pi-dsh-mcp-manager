@@ -99,6 +99,10 @@ const I18N = {
 		syncToPi: "同步到 pi",
 		syncDone: "已同步到 pi：新增 {a} / 更新 {u} / 改名 {r} / 删除 {rm}（新会话生效）",
 		importToPi: "导入当前目标到 pi",
+		autosyncTitle: "自动同步到 pi",
+		autosyncOn: "数据库连接增删改后，自动对齐 ~/.pi/agent/mcp.json（推荐开启）",
+		autosyncSaved: "设置已保存",
+		piSynced: " · 已同步 pi（+{a} 改{u} 删{rm}）",
 		connecting: "连接中…",
 		testOk: "连接成功！延迟 {ms}ms（点我看日志）",
 		testOkTools: "连接成功！延迟 {ms}ms · {n} 工具（点我看日志）",
@@ -252,6 +256,10 @@ const I18N = {
 		syncToPi: "Sync to pi",
 		syncDone: "Synced to pi: {a} added / {u} updated / {r} renamed / {rm} removed (new sessions)",
 		importToPi: "Import current target to pi",
+		autosyncTitle: "Auto-sync to pi",
+		autosyncOn: "After DB entry changes, automatically reconcile ~/.pi/agent/mcp.json (recommended)",
+		autosyncSaved: "Setting saved",
+		piSynced: " · pi synced (+{a} ~{u} -{rm})",
 		connecting: "Connecting…",
 		testOk: "Connected! {ms}ms (click for log)",
 		testOkTools: "Connected! {ms}ms · {n} tools (click for log)",
@@ -1067,11 +1075,14 @@ function buildForm(d, key) {
 		const body = collect();
 		if (key) body.name = key;
 		try {
-			if (d.id === "chrome") await callAction("chrome/upsert", { profile: body });
-			else if (d.id === "tasks") await callAction("tasks/upsert", { task: body });
-			else await callAction("adapter/entry-upsert", { adapter: d.adapter.name, entry: body });
+			let r;
+			if (d.id === "chrome") r = await callAction("chrome/upsert", { profile: body });
+			else if (d.id === "tasks") r = await callAction("tasks/upsert", { task: body });
+			else r = await callAction("adapter/entry-upsert", { adapter: d.adapter.name, entry: body });
 			S.form = null;
-			showStatus(t("saved"), "ok");
+			let msg = t("saved");
+			if (r && r.piSync && r.piSync.added) msg += t("piSynced", { a: r.piSync.added.length, u: (r.piSync.updated?.length || 0) + (r.piSync.renamed?.length || 0), rm: r.piSync.removed?.length || 0 });
+			showStatus(msg, r && r.piSync && r.piSync.ok === false ? "warn" : "ok");
 			await refresh({ skipHealth: true });
 		} catch (err) {
 			showStatus(errMsg(err), "error");
@@ -1608,6 +1619,25 @@ function renderSettings() {
 	serverCard.append(el("code", "offline-cmd", t("settingAutostartCmd")));
 	if (S.snap) serverCard.append(el("p", "hint mono dim", `API v${S.snap.panel?.version || "?"} · pid ${S.snap.panel?.pid || "?"} · ${shortPath(S.snap.dataHome, 60)}`));
 	wrap.append(serverCard);
+
+	const autoCard = el("div", "card");
+	autoCard.append(el("h2", "card-title", t("autosyncTitle")));
+	const autoCb = el("input");
+	autoCb.type = "checkbox";
+	autoCb.checked = S.snap ? S.snap.autoSyncToPi !== false : true;
+	const autoLine = el("label", "checkline");
+	autoLine.append(autoCb, el("span", "field-label", t("autosyncOn")));
+	autoCb.addEventListener("change", async () => {
+		try {
+			await callAction("settings/autosync", { on: autoCb.checked });
+			showStatus(t("autosyncSaved"), "ok");
+			await refresh({ skipHealth: true });
+		} catch (err) {
+			showStatus(errMsg(err), "error");
+		}
+	});
+	autoCard.append(autoLine);
+	wrap.append(autoCard);
 
 	const privacy = el("div", "card");
 	privacy.append(el("h2", "card-title", t("settingPrivacyTitle")));
