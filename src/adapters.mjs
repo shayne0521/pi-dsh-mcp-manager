@@ -60,6 +60,7 @@ export const BUILTIN_ADAPTERS = {
       FIELD("user", "用户名 *", { required: true, placeholder: "只读账号" }),
       FIELD("password", "密码 *", { type: "password", required: true, writeOnly: true, hint: "只写盘，界面与接口都不回显原文" }),
       FIELD("database", "默认库", { hint: "留空表示多库，查询时表名要带库名前缀" }),
+    FIELD("serverName", "pi 服务名（可选）", { hint: "同步到 pi 时用的名字，字母/数字/_-；留空自动用 mysql-地址-端口" }),
       FIELD("ssl", "启用 SSL", { type: "boolean" }),
       FIELD("description", "备注", { type: "string" }),
     ],

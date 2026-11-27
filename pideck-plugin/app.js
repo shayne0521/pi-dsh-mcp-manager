@@ -97,7 +97,7 @@ const I18N = {
 		copied: "已复制到剪贴板",
 		testConn: "测试连接",
 		syncToPi: "同步到 pi",
-		syncDone: "已同步到 pi：新增 {a} / 更新 {u}（新会话生效）",
+		syncDone: "已同步到 pi：新增 {a} / 更新 {u} / 改名 {r} / 删除 {rm}（新会话生效）",
 		importToPi: "导入当前目标到 pi",
 		connecting: "连接中…",
 		testOk: "连接成功！延迟 {ms}ms（点我看日志）",
@@ -250,7 +250,7 @@ const I18N = {
 		copied: "Copied to clipboard",
 		testConn: "Test",
 		syncToPi: "Sync to pi",
-		syncDone: "Synced to pi: {a} added / {u} updated (new sessions)",
+		syncDone: "Synced to pi: {a} added / {u} updated / {r} renamed / {rm} removed (new sessions)",
 		importToPi: "Import current target to pi",
 		connecting: "Connecting…",
 		testOk: "Connected! {ms}ms (click for log)",
@@ -920,7 +920,7 @@ function renderAdapterDomain(wrap, d) {
 			btn(t("syncToPi"), "btn-outline", async () => {
 				try {
 					const r = await callAction("db/sync-pi", {});
-					showStatus(t("syncDone", { a: r.added.length, u: r.updated.length }), "ok");
+					showStatus(t("syncDone", { a: r.added.length, u: r.updated.length, r: r.renamed.length, rm: r.removed.length }), r.removed.length || r.added.length || r.updated.length ? "ok" : "warn");
 					await refresh({ skipHealth: true });
 				} catch (err) {
 					showStatus(errMsg(err), "error");

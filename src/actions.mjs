@@ -335,31 +335,61 @@ export const actions = {
     const r = mergeIntoPiServers(entries);
     return { ...r, source, note: "pi 新会话或 /mcp 重连后生效；运行中的旧会话不会自动更新" };
   },
-  /** 把数据库连接登记表同步成 pi 的 mysql-* 服务（只读开关写死 false；口令直接带上） */
-  "db/sync-pi": () => {
+  /** 数据库登记表 → pi mcp.json 全量对齐：新增/更新/改名/删除孤儿；同 host+port 认旧条目；pi 自身 enabled 优先；写前备份 */
+  "db/sync-pi": (b) => {
     const raw = readJson(DB_REGISTRY_PATH, { connections: {} });
     const list = Object.values(raw.connections || {});
-    if (!list.length) throw new Error("登记表里还没有数据库连接");
+    if (!list.length && b.prune === false) throw new Error("登记表里还没有数据库连接");
     const serverPath = mysqlServerPath();
-    const entries = list.map((c) => {
+    const pi = readJson(PI_MCP_FILE, {});
+    pi.mcpServers = pi.mcpServers || {};
+    const added = [], updated = [], renamed = [], removed = [];
+    const used = new Set();
+    for (const c of list) {
+      const port = String(c.port || 3306);
       const hostSlug = String(c.host || "").replace(/[^0-9a-zA-Z]/g, "-");
-      const port = c.port || 3306;
-      return {
-        name: `mysql-${hostSlug}-${port}`,
-        cfg: {
-          command: "node",
-          args: [serverPath],
-          env: {
-            MYSQL_HOST: String(c.host || ""), MYSQL_PORT: String(port), MYSQL_USER: String(c.user || ""), MYSQL_PASS: String(c.password || ""), MYSQL_DB: "",
-            ALLOW_INSERT_OPERATION: "false", ALLOW_UPDATE_OPERATION: "false", ALLOW_DELETE_OPERATION: "false", ALLOW_SQLALTER_OPERATION: "false", ALLOW_SQLDROP_OPERATION: "false",
-          },
-          description: `MySQL 只读：${c.name || hostSlug}${c.description ? " · " + c.description : ""}`,
+      const cfg = {
+        command: "node",
+        args: [serverPath],
+        env: {
+          MYSQL_HOST: String(c.host || ""), MYSQL_PORT: port, MYSQL_USER: String(c.user || ""), MYSQL_PASS: String(c.password || ""), MYSQL_DB: "",
+          ALLOW_INSERT_OPERATION: "false", ALLOW_UPDATE_OPERATION: "false", ALLOW_DELETE_OPERATION: "false", ALLOW_SQLALTER_OPERATION: "false", ALLOW_SQLDROP_OPERATION: "false",
         },
-        forceDisabled: false,
+        description: `MySQL 只读：${c.name || hostSlug}${c.description ? " · " + c.description : ""}`,
       };
-    });
-    const r = mergeIntoPiServers(entries);
-    return { ...r, count: list.length, note: "口令已写入 pi 配置（本机明文）；新会话或 /mcp 重连生效" };
+      let key = null;
+      const dup = Object.entries(pi.mcpServers).find(([, e]) => e?.env && String(e.env.MYSQL_HOST) === String(c.host) && String(e.env.MYSQL_PORT || "3306") === port);
+      if (dup) key = dup[0];
+      const wanted = /^[A-Za-z0-9_-]{1,60}$/.test(String(c.serverName || "")) ? String(c.serverName) : null;
+      const desired = wanted || key || `mysql-${hostSlug}-${port}`;
+      if (key) {
+        const merged = { ...pi.mcpServers[key], ...cfg };
+        if (pi.mcpServers[key].enabled !== undefined) merged.enabled = pi.mcpServers[key].enabled;
+        if (key !== desired) {
+          delete pi.mcpServers[key];
+          renamed.push(`${key} → ${desired}`);
+        } else updated.push(key);
+        pi.mcpServers[desired] = merged;
+      } else {
+        pi.mcpServers[desired] = cfg;
+        added.push(desired);
+      }
+      used.add(desired);
+    }
+    if (b.prune !== false) {
+      for (const [k, e] of Object.entries(pi.mcpServers)) {
+        if (used.has(k) || !e || typeof e !== "object") continue;
+        const synced = e.env && e.env.MYSQL_HOST && (String(e.description || "").startsWith("MySQL 只读") || e.env.ALLOW_INSERT_OPERATION === "false");
+        const still = list.some((c) => String(c.host) === String(e.env.MYSQL_HOST) && String(c.port || 3306) === String(e.env.MYSQL_PORT || 3306));
+        if (synced && !still) {
+          delete pi.mcpServers[k];
+          removed.push(k);
+        }
+      }
+    }
+    const backup = existsSync(PI_MCP_FILE) ? backupFile(PI_MCP_FILE, "pi-mcp") : null;
+    writeJson(PI_MCP_FILE, pi);
+    return { target: PI_MCP_FILE, added, updated, renamed, removed, backup, note: "pi 新会话或 /mcp 重连后生效；口令已写入 mcp.json（本机明文）" };
   },
 
   /* ---------------- reload 与主题 ---------------- */
