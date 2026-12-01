@@ -78,7 +78,7 @@ npm run api:stop            # 停掉运行中的实例
 
 ## 文件清单与清理
 
-见 [CLEANUP.md](CLEANUP.md)：哪些是核心、哪些是 Qoder 会话路线可选、哪些已废弃可删。
+见 [CLEANUP.md](CLEANUP.md)：当前有效文件清单与已移除的 Qoder 路线。
 
 ## 许可
 
