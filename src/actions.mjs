@@ -26,6 +26,9 @@ import {
   saveState,
   scanSources,
   scanHosts,
+  hostFileStyle,
+  readHostConfigAt,
+  writeHostConfigAt,
   backupFile,
   setHostServer,
   snapshot,
@@ -101,7 +104,7 @@ function autoSyncEnabled() {
 function withAutoSync(adapter, r) {
   if (adapter && adapter.name === "mysql" && autoSyncEnabled()) {
     try {
-      r.piSync = actions["db/sync-pi"]({});
+      r.piSync = actions["db/sync-target"]({});
     } catch (err) {
       r.piSync = { ok: false, error: err?.message || String(err) };
     }
@@ -126,12 +129,12 @@ function resolveHostFile(b) {
 }
 
 function isPiStyle(file) {
-  return /mcp\.json$/i.test(file);
+  return hostFileStyle(file) !== "disabled-map"; // pi mcp.json 与 DSH 都用 enabled 旗标
 }
 
 function writeHostAt(file, host, reason) {
   const backup = backupFile(file, "settings");
-  writeJson(file, host);
+  writeHostConfigAt(file, host);
   return backup;
 }
 
@@ -152,7 +155,7 @@ function buildServerConfig(b) {
 /** 读取一个已登记（含停用）服务的完整配置；env/headers 原文只在服务端用，不回显 */
 function serverEntryConfig(name, hostPath) {
   const file = hostPath ? resolveHostFile({ hostPath }) : getHostConfigPath();
-  const host = readJson(file, {});
+  const host = readHostConfigAt(file);
   const found = (host.mcpServers || {})[name] ?? (host._disabledMcpServers || {})[name];
   if (!found) throw new Error(`未找到 MCP 服务：${name}`);
   return found;
@@ -252,7 +255,7 @@ export const actions = {
   "mcp/disable": (b) => {
     const name = assertName(b.name);
     const file = resolveHostFile(b);
-    const host = readJson(file, {});
+    const host = readHostConfigAt(file);
     const cfg = (host.mcpServers || {})[name];
     if (!cfg) throw new Error(`未找到 MCP 服务：${name}`);
     if (cfg.enabled === false || host._disabledMcpServers?.[name]) throw new Error(`${name} 已经是停用状态`);
@@ -270,7 +273,7 @@ export const actions = {
   "mcp/enable": (b) => {
     const name = assertName(b.name);
     const file = resolveHostFile(b);
-    const host = readJson(file, {});
+    const host = readHostConfigAt(file);
     let backup;
     if (isPiStyle(file)) {
       const cfg = (host.mcpServers || {})[name];
@@ -347,7 +350,7 @@ export const actions = {
   "pi/apply-host": (b) => {
     const source = resolveHostFile(b);
     if (/mcp\.json$/i.test(source) && path.resolve(source) === path.resolve(PI_MCP_FILE)) throw new Error("当前读写目标已经是 pi 的配置，无需导入");
-    const src = readJson(source, {});
+    const src = readHostConfigAt(source);
     const entries = [
       ...Object.entries(src.mcpServers || {}).map(([name, cfg]) => ({ name, cfg, forceDisabled: false })),
       ...Object.entries(src._disabledMcpServers || {}).map(([name, cfg]) => ({ name, cfg, forceDisabled: true })),
@@ -356,13 +359,16 @@ export const actions = {
     const r = mergeIntoPiServers(entries);
     return { ...r, source, note: "pi 新会话或 /mcp 重连后生效；运行中的旧会话不会自动更新" };
   },
-  /** 数据库登记表 → pi mcp.json 全量对齐：新增/更新/改名/删除孤儿；同 host+port 认旧条目；pi 自身 enabled 优先；写前备份 */
-  "db/sync-pi": (b) => {
+  /** 数据库登记表 → 目标宿主配置全量对齐（默认=当前读写目标；targetPath 可指定候选内任意宿主）：
+   *  新增/更新/改名/删除孤儿；同 host+port 认旧条目；目标自身 enabled 优先；写前备份。
+   *  pi/DSH/Qoder 等格式由 readHostConfigAt/writeHostConfigAt 统一转换。 */
+  "db/sync-target": (b) => {
+    const targetFile = b.targetPath ? resolveHostFile({ hostPath: b.targetPath }) : getHostConfigPath();
     const raw = readJson(DB_REGISTRY_PATH, { connections: {} });
     const list = Object.values(raw.connections || {});
     if (!list.length && b.prune === false) throw new Error("登记表里还没有数据库连接");
     const serverPath = mysqlServerPath();
-    const pi = readJson(PI_MCP_FILE, {});
+    const pi = readHostConfigAt(targetFile);
     pi.mcpServers = pi.mcpServers || {};
     const added = [], updated = [], renamed = [], removed = [];
     const used = new Set();
@@ -408,10 +414,12 @@ export const actions = {
         }
       }
     }
-    const backup = existsSync(PI_MCP_FILE) ? backupFile(PI_MCP_FILE, "pi-mcp") : null;
-    writeJson(PI_MCP_FILE, pi);
-    return { target: PI_MCP_FILE, added, updated, renamed, removed, backup, note: "pi 新会话或 /mcp 重连后生效；口令已写入 mcp.json（本机明文）" };
+    const backup = existsSync(targetFile) ? backupFile(targetFile, "host-sync") : null;
+    writeHostConfigAt(targetFile, pi);
+    return { target: targetFile, style: hostFileStyle(targetFile), added, updated, renamed, removed, backup, note: "宿主新会话/重连后生效；口令已写入目标配置（本机明文）" };
   },
+  /** 兼容别名：显式同步到 pi（不受当前读写目标影响） */
+  "db/sync-pi": (b) => actions["db/sync-target"]({ ...b, targetPath: PI_MCP_FILE }),
 
   /* ---------------- reload 与主题 ---------------- */
   "reload/mark": () => markReloaded(),

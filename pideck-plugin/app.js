@@ -96,11 +96,11 @@ const I18N = {
 		copyPrompt: "复制提示词",
 		copied: "已复制到剪贴板",
 		testConn: "测试连接",
-		syncToPi: "同步到 pi",
-		syncDone: "已同步到 pi：新增 {a} / 更新 {u} / 改名 {r} / 删除 {rm}（新会话生效）",
+		syncToPi: "同步到当前目标",
+		syncDone: "已同步到当前目标：新增 {a} / 更新 {u} / 改名 {r} / 删除 {rm}（宿主新会话生效）",
 		importToPi: "导入当前目标到 pi",
-		autosyncTitle: "自动同步到 pi",
-		autosyncOn: "数据库连接增删改后，自动对齐 ~/.pi/agent/mcp.json（推荐开启）",
+		autosyncTitle: "自动同步到当前目标",
+		autosyncOn: "数据库连接增删改后，自动对齐右上角选中的宿主配置（pi / DSH / Qoder…，推荐开启）",
 		autosyncSaved: "设置已保存",
 		piSynced: " · 已同步 pi（+{a} 改{u} 删{rm}）",
 		connecting: "连接中…",
@@ -253,11 +253,11 @@ const I18N = {
 		copyPrompt: "Copy prompt",
 		copied: "Copied to clipboard",
 		testConn: "Test",
-		syncToPi: "Sync to pi",
-		syncDone: "Synced to pi: {a} added / {u} updated / {r} renamed / {rm} removed (new sessions)",
+		syncToPi: "Sync to current target",
+		syncDone: "Synced to target: {a} added / {u} updated / {r} renamed / {rm} removed (host new sessions)",
 		importToPi: "Import current target to pi",
-		autosyncTitle: "Auto-sync to pi",
-		autosyncOn: "After DB entry changes, automatically reconcile ~/.pi/agent/mcp.json (recommended)",
+		autosyncTitle: "Auto-sync to current target",
+		autosyncOn: "After DB entry changes, reconcile the host config selected top-right (pi / DSH / Qoder…, recommended)",
 		autosyncSaved: "Setting saved",
 		piSynced: " · pi synced (+{a} ~{u} -{rm})",
 		connecting: "Connecting…",
@@ -927,7 +927,7 @@ function renderAdapterDomain(wrap, d) {
 		head.append(
 			btn(t("syncToPi"), "btn-outline", async () => {
 				try {
-					const r = await callAction("db/sync-pi", {});
+					const r = await callAction("db/sync-target", {});
 					showStatus(t("syncDone", { a: r.added.length, u: r.updated.length, r: r.renamed.length, rm: r.removed.length }), r.removed.length || r.added.length || r.updated.length ? "ok" : "warn");
 					await refresh({ skipHealth: true });
 				} catch (err) {

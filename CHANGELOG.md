@@ -2,6 +2,16 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.2.0] - 2026-11-27
+
+### 新增
+- **通用 pi/DSH 支持**：宿主文件抽象（readHostConfigAt/writeHostConfigAt）——DSH `~/.dsh/storages/mcp_connector.json` 按 connectionRecordSchema 读写（kind:json、transport stdio/streamable-http、serverName 工具前缀），只动非 OAuth 连接，目录/授权/快照表原样保留；DSH 进候选与扫描，启停用 enabled 旗标
+- **自动同步跟随当前读写目标**：db/sync-target（默认当前目标，targetPath 可指定）；db/sync-pi 保留为显式 pi 别名；面板按钮/开关文案改「当前目标」
+- README 重写为通用 pi/DSH 教程；新增 CLEANUP.md 文件清理清单（核心/可选/废弃三档）
+
+### 实测
+- 目标=DSH：增条目→自动写入 connectionRecord；停用→enabled:false；删条目→孤儿清除且 catalog/grants 完好；切回 pi 同步不受影响
+
 ## [1.1.0] - 2026-11-05
 
 ### 新增

@@ -77,10 +77,97 @@ export function scanSources() {
   ];
 }
 
+/** 宿主配置文件风格：dsh=DSH 连接器存储；enabled-flag=pi mcp.json；disabled-map=Qoder/Claude 等 settings */
+export function hostFileStyle(file) {
+  if (/mcp_connector\.json$/i.test(file)) return "dsh";
+  if (/mcp\.json$/i.test(file)) return "enabled-flag";
+  return "disabled-map";
+}
+
+/** 把任意宿主文件读成统一的 { mcpServers } 视图；DSH 只映射非 OAuth 连接，其它字段原样保留在磁盘 */
+export function readHostConfigAt(file) {
+  const raw = readJson(file, {});
+  if (hostFileStyle(file) !== "dsh") return raw;
+  const out = { mcpServers: {} };
+  for (const rec of Object.values(raw?.tables?.connections || {})) {
+    if (!rec || typeof rec !== "object" || rec.kind === "oauth") continue;
+    const cfg = { description: rec.name || rec.serverName };
+    if (rec.transport === "stdio") {
+      cfg.command = rec.command;
+      cfg.args = Array.isArray(rec.args) ? rec.args : [];
+      if (rec.env && Object.keys(rec.env).length) cfg.env = rec.env;
+      if (rec.cwd) cfg.cwd = rec.cwd;
+    } else {
+      cfg.url = rec.url;
+      cfg.type = rec.transport === "sse" ? "sse" : "http";
+      if (rec.headers && Object.keys(rec.headers).length) cfg.headers = rec.headers;
+    }
+    if (rec.enabled === false) cfg.enabled = false;
+    out.mcpServers[rec.serverName || rec.key] = cfg;
+  }
+  return out;
+}
+
+/** 把统一视图写回宿主文件；DSH 按 connectionRecordSchema 合并，保留 key/connectorId/kind/createdAt 与 OAuth/目录/授权表 */
+export function writeHostConfigAt(file, host) {
+  if (hostFileStyle(file) !== "dsh") {
+    writeJson(file, host);
+    return;
+  }
+  const raw = readJson(file, { unit: { name: "mcp_connector", version: 1 }, global: null, tables: { connections: {}, grants: {}, catalog: {} } });
+  raw.tables = raw.tables || {};
+  const conns = (raw.tables.connections = raw.tables.connections || {});
+  const prevView = readHostConfigAt(file).mcpServers;
+  const next = host.mcpServers || {};
+  const now = Date.now();
+  for (const [name, cfg] of Object.entries(next)) {
+    if (!cfg || typeof cfg !== "object") continue;
+    const existing = Object.values(conns).find((r) => r && r.kind !== "oauth" && (r.serverName === name || r.key === name));
+    const rec = existing || {
+      key: `mcp-manager-${name}`,
+      connectorId: "mcp-manager",
+      kind: "json",
+      createdAt: now,
+    };
+    rec.name = cfg.description || name;
+    rec.serverName = name;
+    if (cfg.command) {
+      rec.transport = "stdio";
+      rec.command = cfg.command;
+      rec.args = Array.isArray(cfg.args) ? cfg.args.map(String) : [];
+      rec.env = cfg.env && typeof cfg.env === "object" ? cfg.env : {};
+      if (cfg.cwd) rec.cwd = cfg.cwd;
+      delete rec.url;
+      delete rec.headers;
+    } else if (cfg.url) {
+      rec.transport = cfg.type === "sse" ? "sse" : "streamable-http";
+      rec.url = cfg.url;
+      if (cfg.headers) rec.headers = cfg.headers;
+      delete rec.command;
+      delete rec.args;
+      delete rec.env;
+    } else {
+      continue; // 无 command/url 的条目不落盘
+    }
+    if (cfg.enabled === false) rec.enabled = false;
+    else delete rec.enabled;
+    rec.updatedAt = now;
+    conns[rec.key] = rec;
+  }
+  for (const name of Object.keys(prevView)) {
+    if (next[name]) continue;
+    for (const [k, r] of Object.entries(conns)) {
+      if (r && r.kind !== "oauth" && (r.serverName === name || r.key === name)) delete conns[k];
+    }
+  }
+  writeJson(file, raw);
+}
+
 /** 已知宿主的候选配置文件：存在且能解析出 mcpServers 的才进列表 */
 export function hostConfigCandidates() {
   const raw = [
     ["Pi (mcp.json)", path.join(HOME, ".pi", "agent", "mcp.json")],
+    ["DSH (mcp_connector)", path.join(HOME, ".dsh", "storages", "mcp_connector.json")],
     ["Qoder", path.join(HOME, ".qoder", "settings.json")],
     ["Qoder CLI", path.join(HOME, ".qodercli", "settings.json")],
     ["Claude Desktop", path.join(process.env.APPDATA || path.join(HOME, "AppData", "Roaming"), "Claude", "claude_desktop_config.json")],
@@ -96,7 +183,13 @@ export function hostConfigCandidates() {
     let disabledCount = null;
     try {
       const data = JSON.parse(readFileSync(file, "utf8"));
-      if (data && typeof data === "object" && data.mcpServers && typeof data.mcpServers === "object") {
+      if (hostFileStyle(file) === "dsh") {
+        if (data?.tables?.connections && typeof data.tables.connections === "object") {
+          const view = readHostConfigAt(file).mcpServers;
+          serverCount = Object.keys(view).length;
+          disabledCount = Object.values(view).filter((c) => c.enabled === false).length;
+        }
+      } else if (data && typeof data === "object" && data.mcpServers && typeof data.mcpServers === "object") {
         serverCount = Object.keys(data.mcpServers).length;
         const dis = data._disabledMcpServers;
         if (dis && typeof dis === "object") disabledCount = Object.keys(dis).length;
@@ -281,7 +374,7 @@ export function saveState(patch) {
 /* ---------------- 宿主 mcpServers ---------------- */
 
 export function loadHostConfig() {
-  return readJson(getHostConfigPath(), {});
+  return readHostConfigAt(getHostConfigPath());
 }
 
 function describeServer(name, cfg, source, plugin, enabled = true) {
@@ -317,7 +410,7 @@ export function scanHosts() {
     if (!cand.exists) continue;
     let data;
     try {
-      data = JSON.parse(readFileSync(cand.path, "utf8"));
+      data = readHostConfigAt(cand.path);
     } catch {
       continue;
     }
@@ -334,7 +427,7 @@ export function scanHosts() {
       label: cand.label,
       path: cand.path,
       current: cand.path === current,
-      style: /mcp\.json$/i.test(cand.path) ? "enabled-flag" : "disabled-map",
+      style: hostFileStyle(cand.path),
       count: servers.length,
       servers,
     });
@@ -389,7 +482,7 @@ export function setHostServer(name, cfg) {
 export function writeHostConfig(host, reason, log) {
   const file = getHostConfigPath();
   const backup = backupFile(file, "settings");
-  writeJson(file, host);
+  writeHostConfigAt(file, host);
   if (log) log("info", `已写入宿主配置（${reason}），备份：${backup}`);
   return backup;
 }
