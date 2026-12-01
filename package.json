@@ -1,7 +1,7 @@
 {
   "name": "mcp-manager",
-  "version": "1.2.0",
-  "description": "MCP 连接管理：登记表驱动的 MCP 配置中心 + 本地 Web 面板 + 只读 MySQL 服务，可挂进 Qoder / Claude Desktop / Cursor 等任何 MCP 宿主",
+  "version": "1.3.0",
+  "description": "MCP 连接管理台：面向 pi 与 DSH 的本地 MCP 配置中心 + PiDeck 桌面面板，扫描/探活/启停/表单化增删改，数据库登记表自动同步到当前宿主",
   "license": "MIT",
   "type": "module",
   "private": true,
@@ -11,9 +11,6 @@
   "scripts": {
     "api": "node src/api-server.mjs",
     "api:stop": "node src/api-server.mjs --stop",
-    "panel": "node scripts/dev-panel.mjs",
-    "hub": "node src/hub-server.mjs",
-    "db": "node src/db-server.mjs",
     "check": "node scripts/check.mjs"
   },
   "dependencies": {
@@ -23,9 +20,8 @@
     "mcp",
     "model-context-protocol",
     "connection-registry",
-    "devops",
-    "qoder",
-    "claude-desktop",
-    "cursor"
+    "pi",
+    "dsh",
+    "pideck"
   ]
 }

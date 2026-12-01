@@ -38,28 +38,22 @@ export const STATE_PATH = path.join(DATA_HOME, "state.json");
 export const BACKUP_DIR = path.join(DATA_HOME, "backups");
 
 /**
- * 宿主客户端配置（含 mcpServers 的那个 JSON）：
- *   解析优先级：state.json 的 hostConfigOverride（面板「宿主配置」区热切换）
- *   → MCP_HOST_SETTINGS_PATH → QODER_SETTINGS_PATH → 常见位置自动探测 → 默认落点。
- * 其他宿主（Claude Desktop / Cursor / 自研 Agent / PiDeck）可显式设置 MCP_HOST_SETTINGS_PATH，
- * 也可以什么都不设，直接在面板里从候选列表选。
+ * 宿主客户端配置：本管理台只针对 pi 与 DSH。
+ *   解析优先级：state.json 的 hostConfigOverride（面板热切换，必须在候选内）
+ *   → MCP_HOST_SETTINGS_PATH（调试/沙箱用）→ 默认 pi mcp.json。
  */
 const HOST_CONFIG_DEFAULT =
-  process.env.MCP_HOST_SETTINGS_PATH ||
-  process.env.QODER_SETTINGS_PATH ||
-  [path.join(HOME, ".qoder", "settings.json"), path.join(HOME, ".qodercli", "settings.json")].find((p) =>
-    existsSync(p),
-  ) || path.join(HOME, ".qoder", "settings.json");
+  process.env.MCP_HOST_SETTINGS_PATH || path.join(HOME, ".pi", "agent", "mcp.json");
 
 /** 兼容旧导出：模块加载时的默认解析结果 */
 export const HOST_CONFIG_PATH = HOST_CONFIG_DEFAULT;
 
-/** 当前生效的宿主配置路径（含面板热切换的 override） */
+/** 当前生效的宿主配置路径（override 必须在 pi/DSH 候选内，防止指向已移除的宿主） */
 export function getHostConfigPath() {
   try {
     const st = readJson(STATE_PATH, {});
     const ov = typeof st.hostConfigOverride === "string" ? st.hostConfigOverride.trim() : "";
-    if (ov && existsSync(ov)) return ov;
+    if (ov && existsSync(ov) && hostConfigCandidates().some((c) => c.path === ov)) return ov;
   } catch {
     /* state 读不到就退回默认解析 */
   }
@@ -69,10 +63,8 @@ export function getHostConfigPath() {
 /** 扫描来源清单：面板展示“从哪里识别到这些 MCP”，缺失时用户能自查 */
 export function scanSources() {
   const host = getHostConfigPath();
-  const pluginFile = path.join(path.dirname(host), "plugins", "installed_plugins_v2.json");
   return [
-    { kind: "host", label: "宿主 mcpServers 配置", path: host, exists: existsSync(host) },
-    { kind: "plugins", label: "插件清单（自带 MCP）", path: pluginFile, exists: existsSync(pluginFile) },
+    { kind: "host", label: "当前宿主 MCP 配置（pi / DSH）", path: host, exists: existsSync(host) },
     { kind: "data", label: "登记表数据目录", path: DATA_HOME, exists: existsSync(DATA_HOME) },
   ];
 }
@@ -168,13 +160,6 @@ export function hostConfigCandidates() {
   const raw = [
     ["Pi (mcp.json)", path.join(HOME, ".pi", "agent", "mcp.json")],
     ["DSH (mcp_connector)", path.join(HOME, ".dsh", "storages", "mcp_connector.json")],
-    ["Qoder", path.join(HOME, ".qoder", "settings.json")],
-    ["Qoder CLI", path.join(HOME, ".qodercli", "settings.json")],
-    ["Claude Desktop", path.join(process.env.APPDATA || path.join(HOME, "AppData", "Roaming"), "Claude", "claude_desktop_config.json")],
-    ["Claude Code", path.join(HOME, ".claude.json")],
-    ["Cursor", path.join(HOME, ".cursor", "mcp.json")],
-    ["Windsurf", path.join(HOME, ".codeium", "windsurf", "mcp_config.json")],
-    ["Pi (settings)", path.join(HOME, ".pi", "agent", "settings.json")],
   ];
   const out = [];
   for (const [label, file] of raw) {
@@ -439,35 +424,12 @@ export function scanHosts() {
 export function collectServers() {
   const host = loadHostConfig();
   const servers = [];
-  const enabled = host.enabledPlugins || {};
   for (const [name, cfg] of Object.entries(host.mcpServers || {})) {
     servers.push(describeServer(name, cfg, "host", null, true));
   }
   for (const [name, cfg] of Object.entries(host._disabledMcpServers || {})) {
     if (host.mcpServers?.[name]) continue; // 双写的异常状态以 mcpServers 为准
     servers.push(describeServer(name, cfg, "host", null, false));
-  }
-  const pluginFile = path.join(path.dirname(getHostConfigPath()), "plugins", "installed_plugins_v2.json");
-  const installed = readJson(pluginFile, { plugins: {} });
-  for (const [id, records] of Object.entries(installed.plugins || {})) {
-    const record = Array.isArray(records) ? records[records.length - 1] : records;
-    if (!record?.installPath) continue;
-    const manifest = readJson(path.join(record.installPath, ".qoder-plugin", "plugin.json"), {});
-    const mcpFile = manifest.mcpServers
-      ? path.join(record.installPath, String(manifest.mcpServers).replace(/^\.\//, ""))
-      : existsSync(path.join(record.installPath, ".mcp.json"))
-        ? path.join(record.installPath, ".mcp.json")
-        : path.join(record.installPath, "mcp.json");
-    const cfg = readJson(mcpFile, {});
-    for (const [name, scfg] of Object.entries(cfg.mcpServers || {})) {
-      servers.push(
-        describeServer(name, scfg, "plugin", {
-          pluginId: id,
-          pluginName: manifest.displayName || manifest.name || name,
-          enabled: enabled[id] !== false,
-        }),
-      );
-    }
   }
   return servers;
 }

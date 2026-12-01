@@ -1,6 +1,6 @@
 # mcp-manager
 
-> 本机 **MCP 连接管理台**：一个常驻本地 API + 一个 PiDeck 桌面面板，统一管理 **pi / DSH / Qoder / Claude / Cursor** 等所有 Agent 宿主的 MCP 连接——扫描、探活、启停、表单化增删改，并把数据库连接登记表**自动同步到你当前选中的宿主配置**。
+> 本机 **MCP 连接管理台**：一个常驻本地 API + 一个 PiDeck 桌面面板，统一管理 **pi 与 DSH** 两个 Agent 宿主的 MCP 连接——扫描、探活、启停、表单化增删改，并把数据库连接登记表**自动同步到你当前选中的宿主配置**。
 
 - 语言：Node.js（ESM）+ 原生 HTML/CSS/JS，无构建步骤
 - 依赖：仅 `mysql2`（数据库连通性测试用）
@@ -14,11 +14,9 @@ PiDeck 面板（沙箱 webview，仅允许 127.0.0.1:8737）
         ▼
 src/api-server.mjs（常驻 API，npm run api / pi 扩展自启）
         │ 读写
-        ├─▶ 当前读写目标（面板右上角下拉切换）：
+        ├─▶ 当前读写目标（面板右上角下拉切换，仅 pi / DSH）：
         │     pi    ~/.pi/agent/mcp.json            （enabled 旗标）
         │     DSH   ~/.dsh/storages/mcp_connector.json（connectionRecord，保留 OAuth/目录/授权表）
-        │     Qoder ~/.qoder/settings.json          （_disabledMcpServers 挪移）
-        │     Claude/Cursor/Windsurf …
         └─▶ 数据目录 ~/.mcp-manager/（登记表、备份、令牌、state）
 ```
 
@@ -54,9 +52,12 @@ npm run api:stop            # 停掉运行中的实例
 3. **生效**：DSH 的连接器在 Host 启动时恢复连接——改完文件**重启 DSH**，或在 DSH 连接器页面对该连接「保存并重连」。运行中的 DSH 不会自动读外部文件改动。
 4. **注意**：DSH 里同名 `serverName` 决定工具前缀；管理台同步沿用你填的「服务名」，不填才用 `mysql-<host>-<port>` 兜底名。
 
-## 其它宿主
+## 生效方式对照
 
-Qoder / Qoder CLI / Claude Desktop / Claude Code / Cursor / Windsurf 自动进候选（存在且含 mcpServers 才显示）。启停语义：pi/DSH/Cursor 用 `enabled:false` 旗标；Qoder/Claude 用 `_disabledMcpServers` 挪移（配置不丢，随时切回）。Qoder 会话里 `/mcp reload` 生效；Claude/Cursor 重启客户端。
+| 宿主 | 配置文件 | 启停语义 | 改完怎么生效 |
+|---|---|---|---|
+| pi | `~/.pi/agent/mcp.json` | `enabled:false` 旗标 | 新会话或会话内 `/mcp` 重连（`/reload` 不重建 MCP 连接） |
+| DSH | `~/.dsh/storages/mcp_connector.json` | `enabled:false` 旗标 | 重启 DSH 或连接器页面「保存并重连」 |
 
 ## 数据目录与隐私
 

@@ -2,6 +2,16 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.3.0] - 2026-11-27
+
+### 变更（架构收敛：只针对 pi / DSH）
+- 候选宿主与默认目标只留 **pi（mcp.json）+ DSH（mcp_connector.json）**；移除 Qoder/Claude/Cursor/Windsurf 候选与 Qoder 插件自带 MCP 扫描；默认目标改为 pi mcp.json；hostConfigOverride 必须在候选内（防止指向已移除宿主）
+- **删除 Qoder 会话路线与旧 Web 面板**：hub-server / db-server / panel-server / src/panel / dev-panel / .mcp.json / .qoder-plugin / skills / agent / assets / docs(panel,host-integration) / examples/mcp-clients；package.json 去掉 panel/hub/db 脚本；check.mjs 重写为纯 API 冒烟
+- scanSources 去掉“插件清单”来源；面板/README/CLEANUP 文案收敛为 pi+DSH
+
+### 实测
+- 真实候选仅 Pi/DSH；hosts/scan 两组；回归全部通过
+
 ## [1.2.0] - 2026-11-27
 
 ### 新增

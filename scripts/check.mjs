@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * npm run check —— 改完代码后的最小自测：语法检查 + 面板接口冒烟（沙箱数据目录，不碰真实配置）
+ * npm run check —— 改完代码后的最小自测：语法检查 + API 接口冒烟（沙箱数据目录，不碰真实配置）
+ * 只针对 pi / DSH 路线；旧 Qoder Web 面板已移除。
  */
 import { execFileSync, spawn } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -13,15 +14,10 @@ const root = path.join(here, "..");
 const codeFiles = [
   "src/registry.mjs",
   "src/adapters.mjs",
-  "src/hub-server.mjs",
-  "src/panel-server.mjs",
   "src/api-server.mjs",
   "src/actions.mjs",
   "src/mcp-probe.mjs",
-  "src/db-server.mjs",
-  "src/panel/app.js",
   "pideck-plugin/app.js",
-  "scripts/dev-panel.mjs",
   "scripts/check.mjs",
 ];
 let fails = 0;
@@ -40,76 +36,21 @@ for (const f of codeFiles) {
   }
 }
 
-console.log("\n== 面板接口冒烟（沙箱） ==");
-const T = path.join(os.tmpdir(), "mcp-panel-check");
+console.log("\n== API 服务冒烟（固定端口 + 探活，沙箱） ==");
+const T = path.join(os.tmpdir(), "mcp-api-check");
 rmSync(T, { recursive: true, force: true });
 const data = path.join(T, "data");
 for (const d of ["chrome", "mysql"]) mkdirSync(path.join(data, d), { recursive: true });
-mkdirSync(path.join(T, "host", "plugins"), { recursive: true });
+mkdirSync(path.join(T, "host"), { recursive: true });
 /** 若本机已有真实登记表，复制一份进沙箱好让冒烟测试有数据；没有就用空表跑 */
 const real = process.env.MCP_MANAGER_HOME || path.join(os.homedir(), ".mcp-manager");
 for (const f of ["chrome/chrome-profiles.json", "chrome/chrome-connections.json", "chrome/scrape-tasks.json", "mysql/db-connections.json"]) {
   const src = path.join(real, f);
   if (existsSync(src)) copyFileSync(src, path.join(data, f));
 }
-writeFileSync(path.join(T, "host", "settings.json"), JSON.stringify({ enabledPlugins: {}, mcpServers: { demo: { command: "node", args: ["demo.js", "--config", path.join(data, "demo.json")] } } }, null, 2));
-writeFileSync(path.join(T, "host", "plugins", "installed_plugins_v2.json"), JSON.stringify({ version: 2, plugins: {} }, null, 2));
+/** 沙箱宿主配置（disabled-map 风格，经 MCP_HOST_SETTINGS_PATH 注入，不碰真实 pi/DSH 文件） */
+writeFileSync(path.join(T, "host", "settings.json"), JSON.stringify({ mcpServers: { demo: { command: "node", args: ["demo.js", "--config", path.join(data, "demo.json")] } } }, null, 2));
 
-const TOKEN = "check-token-0123456789abc";
-const srv = spawn(process.execPath, [path.join(root, "src", "panel-server.mjs"), "--token", TOKEN, "--idle", "1"], {
-  env: { ...process.env, MCP_MANAGER_HOME: data, MCP_HOST_SETTINGS_PATH: path.join(T, "host", "settings.json") },
-  stdio: ["ignore", "pipe", "pipe"],
-});
-let log = "";
-srv.stderr.on("data", (c) => (log += c));
-const ready = path.join(data, "panel-ready.json");
-for (let i = 0; i < 60 && !existsSync(ready); i += 1) await new Promise((r) => setTimeout(r, 100));
-if (!existsSync(ready)) {
-  console.log("FAIL 面板没起来：", log.slice(0, 400));
-  process.exit(1);
-}
-const { port } = JSON.parse(readFileSync(ready, "utf8"));
-const base = `http://127.0.0.1:${port}`;
-const get = async (p) => {
-  const r = await fetch(base + p);
-  return { status: r.status, text: await r.text() };
-};
-const post = async (action, body) => {
-  const r = await fetch(`${base}/api/action/${action}`, { method: "POST", headers: { "Content-Type": "application/json", "x-panel-token": TOKEN }, body: JSON.stringify(body || {}) });
-  return r.json();
-};
-
-const home = await get(`/?token=${TOKEN}`);
-ok("首页 200 且外链三个文件", home.status === 200 && home.text.includes('href="theme.css"') && home.text.includes('src="app.js"'), `bytes=${home.text.length}`);
-ok("未带令牌被拒", (await get("/")).status === 403);
-const css = await get("/theme.css");
-ok("theme.css 可取且含双主题", css.status === 200 && css.text.includes('[data-theme="light"]') && css.text.includes("--ok:"), `bytes=${css.text.length}`);
-const app = await get("/app.js");
-ok("app.js 可取且含三视图逻辑", app.status === 200 && app.text.includes("renderConsole") && app.text.includes("renderDetail"), `bytes=${app.text.length}`);
-ok("favicon 不再 404", (await fetch(`${base}/favicon.ico`)).status === 204);
-const snap = JSON.parse((await get(`/api/snapshot?token=${TOKEN}`)).text);
-ok("snapshot 结构完整", !!(snap.servers && snap.chrome && snap.tasks && snap.adapters && snap.reload), `servers=${snap.servers.length} adapters=${snap.adapters.adapters.length}`);
-const secrets = [];
-(function walk(node) {
-  if (Array.isArray(node)) return node.forEach(walk);
-  if (!node || typeof node !== "object") return;
-  for (const [k, v] of Object.entries(node)) {
-    if (/password|secret|token|apikey|api_key/i.test(k) && typeof v === "string" && v && v !== "******") secrets.push(k);
-    else walk(v);
-  }
-})(snap);
-ok("快照不泄漏明文口令", secrets.length === 0, secrets.length ? "字段: " + [...new Set(secrets)].join(",") : "口令一律 ****** 或不返回");
-const sc = await post("adapter/scaffold", { serverName: "demo" });
-ok("可生成适配器草稿", sc.ok === true && sc.result.status === "draft", JSON.stringify(sc.result || sc.error));
-const th = await post("theme/set", { value: "light" });
-ok("主题可写回服务端", th.ok === true && JSON.parse(readFileSync(path.join(data, "state.json"), "utf8")).panelTheme === "light");
-await post("adapter/delete", { name: "demo" });
-const after = JSON.parse((await get(`/api/snapshot?token=${TOKEN}`)).text);
-ok("清理草稿成功（登记表消失，服务回到待接线）", !after.adapters.adapters.some((a) => a.name === "demo") && after.adapters.unmanaged.some((s) => s.name === "demo"));
-
-srv.kill();
-
-console.log("\n== API 服务冒烟（固定端口 + 探活，沙箱） ==");
 /** 假 MCP：标准换行分隔 JSON-RPC，能完成 initialize/tools/list 握手 */
 const fixture = path.join(T, "fixture-mcp.mjs");
 const fixtureSrc = [
@@ -151,6 +92,16 @@ ok("health 无需令牌且报版本", health.status === 200 && health.json?.ok =
 ok("snapshot 无令牌被拒", (await aget("/api/snapshot")).status === 403);
 const asnap = await aget("/api/snapshot", { "x-panel-token": API_TOKEN });
 ok("snapshot 带令牌可取", asnap.status === 200 && asnap.json?.ok === true && Array.isArray(asnap.json?.result?.servers), `servers=${asnap.json?.result?.servers?.length}`);
+const secrets = [];
+(function walk(node) {
+  if (Array.isArray(node)) return node.forEach(walk);
+  if (!node || typeof node !== "object") return;
+  for (const [k, v] of Object.entries(node)) {
+    if (/password|secret|token|apikey|api_key/i.test(k) && typeof v === "string" && v && v !== "******") secrets.push(k);
+    else walk(v);
+  }
+})(asnap.json?.result);
+ok("快照不泄漏明文口令", secrets.length === 0, secrets.length ? "字段: " + [...new Set(secrets)].join(",") : "口令一律 ****** 或不返回");
 
 const addR = await apost("mcp/add", { name: "probe-demo", command: process.execPath, args: [fixture] });
 ok("mcp/add 写入沙箱宿主配置", addR.ok === true && JSON.parse(readFileSync(path.join(T, "host", "settings.json"), "utf8")).mcpServers["probe-demo"]);
@@ -163,9 +114,12 @@ ok("stdio 探活拿到 serverInfo 与工具表", probeOk.ok === true && probeOk.
 const probeFail = await apost("mcp/probe", { name: "demo", timeoutMs: 4000 });
 ok("探活失败时降级返回 error+hint", probeFail.ok === true && probeFail.result?.ok === false && !!probeFail.result.error, String(probeFail.result?.error || "").slice(0, 80));
 const cand = await apost("host/candidates", {});
-ok("host/candidates 返回候选列表", cand.ok === true && Array.isArray(cand.result?.candidates) && cand.result.current.includes("settings.json"));
+ok("host/candidates 不含已移除宿主", cand.ok === true && Array.isArray(cand.result?.candidates) && !cand.result.candidates.some((c) => /Qoder|Claude|Cursor|Windsurf/.test(c.label)), `labels=${cand.result?.candidates?.map((c) => c.label).join(",")}`);
 const scan = await apost("hosts/scan", {});
-ok("hosts/scan 按宿主分组返回", scan.ok === true && Array.isArray(scan.result?.hosts) && scan.result.hosts.length >= 1 && scan.result.hosts.every((g) => Array.isArray(g.servers) && typeof g.label === "string" && typeof g.current === "boolean"), `groups=${scan.result?.hosts?.length}`);
+ok("hosts/scan 按宿主分组返回", scan.ok === true && Array.isArray(scan.result?.hosts) && scan.result.hosts.every((g) => Array.isArray(g.servers) && typeof g.label === "string" && typeof g.current === "boolean"), `groups=${scan.result?.hosts?.length}`);
+const sc = await apost("adapter/scaffold", { serverName: "demo" });
+ok("可生成适配器草稿", sc.ok === true && sc.result.status === "draft", JSON.stringify(sc.result || sc.error));
+await apost("adapter/delete", { name: "demo" });
 const imp = await apost("mcp/import-json", { json: JSON.stringify({ mcpServers: { "imported-demo": { command: "node", args: ["x.js"] } } }) });
 ok("JSON 导入成功", imp.ok === true && imp.result.added.includes("imported-demo"));
 await apost("mcp/remove", { name: "imported-demo" });
