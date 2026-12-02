@@ -14,7 +14,7 @@
  *       /mcp-api start      手动拉起
  *       /mcp-api stop       停掉运行中的实例（读 ~/.mcp-manager/api-ready.json）
  *
- * 仓库位置解析顺序：env MCP_MANAGER_REPO → ~/.mcp-manager/repo.txt 首行 → 内置候选路径。
+ * 仓库位置解析顺序：env MCP_MANAGER_REPO → ~/.mcp-manager/repo.txt 首行（setup 脚本会写入）。
  */
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -35,7 +35,6 @@ function resolveRepo(): string | null {
   } catch {
     /* 没有 repo.txt */
   }
-  candidates.push("C:/Learing-load/agent plugin/mcp-manager");
   for (const c of candidates) {
     try {
       if (existsSync(path.join(c, "src", "api-server.mjs"))) return c;

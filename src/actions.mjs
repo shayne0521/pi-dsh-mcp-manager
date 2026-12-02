@@ -49,20 +49,20 @@ import {
 } from "./adapters.mjs";
 import { probeMcpServer } from "./mcp-probe.mjs";
 import path from "node:path";
-import { existsSync } from "node:fs";
-import { HOME, DB_REGISTRY_PATH } from "./registry.mjs";
+import { existsSync, readFileSync } from "node:fs";
+import { HOME, DATA_HOME, DB_REGISTRY_PATH } from "./registry.mjs";
 
 /** pi 真实读的配置文件（PiDeck 设置→MCP 页编辑的也是它） */
 const PI_MCP_FILE = path.join(HOME, ".pi", "agent", "mcp.json");
-/** 本地源码兑底路径（仅当存在时用，保证本机离线可用）；其它机器默认走 npx */
-const MYSQL_SERVER_LOCAL = "C:/Learing-load/mcp-server-mysql-2.0.9/mcp-server-mysql-2.0.9/dist/index.js";
 const MYSQL_NPX_PKG = "@benborla29/mcp-server-mysql";
+/** 可选本地服务端路径文件（数据目录内，不入仓库）：首行写 dist/index.js 绝对路径即离线用本地源码 */
+const MYSQL_PATH_FILE = path.join(DATA_HOME, "mysql-server-path.txt");
 
 /**
- * MySQL MCP 服务端启动规格（可移植）：
+ * MySQL MCP 服务端启动规格（可移植，源码不含任何个人路径）：
  *   1) env MCP_MYSQL_SERVER_PATH 指定的本地 dist/index.js（必须存在）→ node <path>
- *   2) 本机兑底源码路径存在 → node <path>（离线）
- *   3) 其它机器 → npx -y @benborla29/mcp-server-mysql（自动拉包，需 Node/npm）
+ *   2) ~/.mcp-manager/mysql-server-path.txt 首行路径存在 → node <path>（离线）
+ *   3) 默认 → npx -y @benborla29/mcp-server-mysql（自动拉包，需 Node/npm）
  * 返回 { command, args, source }，source 供面板/日志展示。
  */
 function mysqlServerSpec() {
@@ -71,7 +71,12 @@ function mysqlServerSpec() {
     if (!existsSync(env)) throw new Error(`MCP_MYSQL_SERVER_PATH 指向的文件不存在：${env}`);
     return { command: "node", args: [env], source: "local-env" };
   }
-  if (existsSync(MYSQL_SERVER_LOCAL)) return { command: "node", args: [MYSQL_SERVER_LOCAL], source: "local-bundled" };
+  try {
+    const local = readFileSync(MYSQL_PATH_FILE, "utf8").split(/\r?\n/)[0].trim();
+    if (local && existsSync(local)) return { command: "node", args: [local], source: "local-file" };
+  } catch {
+    /* 无该文件 → 走 npx */
+  }
   return { command: "npx", args: ["-y", MYSQL_NPX_PKG], source: "npx" };
 }
 
