@@ -185,7 +185,9 @@ export function hostConfigCandidates() {
     if (serverCount === null) continue;
     out.push({ label, path: file, exists: true, serverCount, disabledCount });
   }
-  const current = getHostConfigPath();
+  const st = readJson(STATE_PATH, {});
+  const ov = typeof st.hostConfigOverride === "string" ? st.hostConfigOverride.trim() : "";
+  const current = ov && existsSync(ov) ? ov : HOST_CONFIG_DEFAULT; // 不调 getHostConfigPath，避免与其互相递归
   if (!out.some((c) => c.path === current)) {
     out.unshift({ label: "当前", path: current, exists: existsSync(current), serverCount: null, disabledCount: null });
   }

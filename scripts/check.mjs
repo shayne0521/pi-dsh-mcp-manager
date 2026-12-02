@@ -127,6 +127,18 @@ await apost("mcp/remove", { name: "probe-demo" });
 const clean = JSON.parse(readFileSync(path.join(T, "host", "settings.json"), "utf8"));
 ok("沙箱宿主配置清理干净", !clean.mcpServers?.["imported-demo"] && !clean.mcpServers?.["probe-demo"]);
 
+/** 回归：hostConfigOverride 设为真实候选路径时，getHostConfigPath↔hostConfigCandidates 不得无限递归（曾导致请求挂死） */
+const piPath = path.join(os.homedir(), ".pi", "agent", "mcp.json");
+if (existsSync(piPath)) {
+  writeFileSync(path.join(data, "state.json"), JSON.stringify({ hostConfigOverride: piPath }));
+  let rec = { ok: false, error: "请求超时（疑似递归挂死）" };
+  try {
+    const r = await fetch(`${abase}/api/action/host/candidates`, { method: "POST", headers: { "Content-Type": "application/json", "x-panel-token": API_TOKEN }, body: "{}", signal: AbortSignal.timeout(6000) });
+    rec = await r.json();
+  } catch (e) { rec = { ok: false, error: String(e?.message || e) }; }
+  ok("override 已设时 host/candidates 不挂死（递归回归）", rec.ok === true && Array.isArray(rec.result?.candidates), JSON.stringify(rec.error || "ok"));
+}
+
 api.kill();
 rmSync(T, { recursive: true, force: true });
 console.log(`\nRESULT: ${fails === 0 ? "全部通过" : fails + " 项失败"}`);
