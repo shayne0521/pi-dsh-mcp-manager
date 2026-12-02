@@ -2,6 +2,16 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.1.0-beta] - 2026-11-27
+
+### 版本重置说明
+- 界面与交互仍属早期阶段，不足以称 1.0 正式版；**公开版本号重置为 `0.1.0-beta`**（package.json / 插件清单 / API 同步）。
+- 下方 1.0–1.4 条目保留为**内部开发里程碑**（功能演进记录），不再作为对外发布版本；后续对外版本从 0.1.x 起走。
+- 仓库已绑定并推送：https://github.com/shayne0521/pi-dsh-mcp-manager（PiDeck 「从 GitHub 安装」填 `/tree/main/pideck-plugin`）。
+
+### 待完善（beta 已知不足）
+- 面板视觉/信息密度较粗，主题与详情展开体验待打磨；错误态/空态文案待细化；后续按 0.1.x 迭代。
+
 ## [1.4.0] - 2026-11-27
 
 ### 新增（可分发到其他电脑）

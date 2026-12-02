@@ -11,7 +11,7 @@
 import { spawn } from "node:child_process";
 
 const PROTOCOL_VERSION = "2025-03-26";
-const CLIENT_INFO = { name: "mcp-manager-probe", version: "1.0.0" };
+const CLIENT_INFO = { name: "mcp-manager-probe", version: "0.1.0-beta" };
 const MAX_TOOLS = 50;
 const DESC_MAX = 180;
 const PROPS_MAX = 12;
