@@ -2,6 +2,17 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.4.0] - 2026-11-27
+
+### 新增（可分发到其他电脑）
+- **MySQL MCP 服务端可移植**：`mysqlServerSpec()` 优先级 env `MCP_MYSQL_SERVER_PATH`（本地源码）→ 本机兑底源码→ **`npx -y @benborla29/mcp-server-mysql`**（其它机器自动拉包）；去掉同步生成条目里的本机路径硬编码；sync 结果带 `mysqlSource` 标明来源
+- **一键部署脚本**：`scripts/setup.cmd`（Windows）/ `scripts/setup.sh`（macOS/Linux）——npm install + 装 pi 自启扩展 + 写 repo.txt + 起 API
+- README 新增「分发到其他电脑」：GitHub 安装（`<repo>/tree/main/pideck-plugin`）/ 离线 zip 两条路径
+
+### 说明
+- MySQL MCP 出处：GitHub **benborla/mcp-server-mysql**（npm `@benborla29/mcp-server-mysql`，本机 v2.0.9）
+- 面板只是前端；分发需整仓 + setup，对方机器需 Node18+/PiDeck/pi或DSH；数据库口令不随仓库走，对方自填
+
 ## [1.3.0] - 2026-11-27
 
 ### 变更（架构收敛：只针对 pi / DSH）

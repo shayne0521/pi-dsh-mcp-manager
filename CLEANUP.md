@@ -14,6 +14,7 @@
 | `pideck-plugin/` | PiDeck 面板包（安装源） |
 | `pi-extension/mcp-api-autostart.ts` | pi 会话自启 API |
 | `scripts/install-pi-extension.cmd` | 一键装自启扩展 |
+| `scripts/setup.cmd` / `scripts/setup.sh` | 新电脑一键部署（依赖+扩展+API） |
 | `scripts/check.mjs` | 回归自测 |
 | `package.json` / `package-lock.json` / `node_modules/` | 入口与 mysql2 依赖 |
 | `README.md` / `CHANGELOG.md` / `LICENSE` / `SECURITY.md` / `.gitignore` / `.editorconfig` / `.github/` | 仓库基础设施 |

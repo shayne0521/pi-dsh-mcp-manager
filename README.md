@@ -37,6 +37,24 @@ npm run api:stop            # 停掉运行中的实例
 
 > 改了 `pideck-plugin/` 任何文件都要「重新扫描 → 授权并启用」；改了 `src/*.mjs` 只需重启 API。
 
+## 分发到其他电脑
+
+面板只是前端，真正干活的是本机 API + MySQL MCP 服务端，所以分发是「整仓 + 一键 setup」，不是单个插件包。
+
+**对方机器准备**：Node 18+（含 npm）、PiDeck、pi 或 DSH。
+
+**方式 A·GitHub（推荐）**
+1. 你把本仓库 push 到 GitHub（仓库根或 `pideck-plugin/` 子目录含 `pideck-plugin.json` 即可被 PiDeck 识别）；
+2. 对方 `git clone <仓库地址>`，进仓库跑 `scripts\setup.cmd`（macOS/Linux 跑 `bash scripts/setup.sh`）——自动装 mysql2、装 pi 自启扩展、起 API；
+3. PiDeck → 设置 → PiDeck 插件 →「从 GitHub 安装」填 `<仓库地址>/tree/main/pideck-plugin`（或「从文件夹安装」选 clone 下来的 `pideck-plugin/`）→ 授权并启用；
+4. 打开面板 → 设置 → 粘贴 `~/.mcp-manager/api-token.json` 的 token。
+
+**方式 B·离线 zip**：把整仓（除 `node_modules`）打包发给对方，解压后同样跑 `scripts\setup.cmd`（会自动 npm install）。
+
+**MySQL MCP 服务端（可移植）**：同步生成的 MySQL 服务默认用 `npx -y @benborla29/mcp-server-mysql`（GitHub: benborla/mcp-server-mysql），任何有 Node/npm 的机器首次自动拉包，不再依赖你本机源码路径。离线/定制场景设环境变量 `MCP_MYSQL_SERVER_PATH` 指向本地 `dist/index.js` 即可改用 `node <path>`。
+
+> 注意：对方机器的 pi/DSH 配置路径与本机一致（`~/.pi/agent/mcp.json`、`~/.dsh/storages/mcp_connector.json`）；面板右上角切目标即可管理那台机器的宿主。数据库口令需对方自己在面板重填（不会随仓库走）。
+
 ## pi 使用教程
 
 1. **pi 读哪里**：`~/.pi/agent/mcp.json`（用户级）+ 项目 `.pi/mcp.json`。PiDeck 设置→MCP 页编辑的是同一份用户级文件。

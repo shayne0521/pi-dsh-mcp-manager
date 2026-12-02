@@ -54,12 +54,25 @@ import { HOME, DB_REGISTRY_PATH } from "./registry.mjs";
 
 /** pi 真实读的配置文件（PiDeck 设置→MCP 页编辑的也是它） */
 const PI_MCP_FILE = path.join(HOME, ".pi", "agent", "mcp.json");
-const MYSQL_SERVER_DEFAULT = "C:/Learing-load/mcp-server-mysql-2.0.9/mcp-server-mysql-2.0.9/dist/index.js";
+/** 本地源码兑底路径（仅当存在时用，保证本机离线可用）；其它机器默认走 npx */
+const MYSQL_SERVER_LOCAL = "C:/Learing-load/mcp-server-mysql-2.0.9/mcp-server-mysql-2.0.9/dist/index.js";
+const MYSQL_NPX_PKG = "@benborla29/mcp-server-mysql";
 
-function mysqlServerPath() {
-  const p = process.env.MCP_MYSQL_SERVER_PATH || MYSQL_SERVER_DEFAULT;
-  if (!existsSync(p)) throw new Error(`找不到 mcp-server-mysql 的 dist/index.js：${p}（可用环境变量 MCP_MYSQL_SERVER_PATH 指定）`);
-  return p;
+/**
+ * MySQL MCP 服务端启动规格（可移植）：
+ *   1) env MCP_MYSQL_SERVER_PATH 指定的本地 dist/index.js（必须存在）→ node <path>
+ *   2) 本机兑底源码路径存在 → node <path>（离线）
+ *   3) 其它机器 → npx -y @benborla29/mcp-server-mysql（自动拉包，需 Node/npm）
+ * 返回 { command, args, source }，source 供面板/日志展示。
+ */
+function mysqlServerSpec() {
+  const env = process.env.MCP_MYSQL_SERVER_PATH;
+  if (env) {
+    if (!existsSync(env)) throw new Error(`MCP_MYSQL_SERVER_PATH 指向的文件不存在：${env}`);
+    return { command: "node", args: [env], source: "local-env" };
+  }
+  if (existsSync(MYSQL_SERVER_LOCAL)) return { command: "node", args: [MYSQL_SERVER_LOCAL], source: "local-bundled" };
+  return { command: "npx", args: ["-y", MYSQL_NPX_PKG], source: "npx" };
 }
 
 /** 把一批服务条目合入 pi 的 mcp.json：同 host+port 认旧条目更新；pi 自己的 enabled 开关优先；写前备份 */
@@ -367,7 +380,7 @@ export const actions = {
     const raw = readJson(DB_REGISTRY_PATH, { connections: {} });
     const list = Object.values(raw.connections || {});
     if (!list.length && b.prune === false) throw new Error("登记表里还没有数据库连接");
-    const serverPath = mysqlServerPath();
+    const spec = mysqlServerSpec();
     const pi = readHostConfigAt(targetFile);
     pi.mcpServers = pi.mcpServers || {};
     const added = [], updated = [], renamed = [], removed = [];
@@ -376,8 +389,8 @@ export const actions = {
       const port = String(c.port || 3306);
       const hostSlug = String(c.host || "").replace(/[^0-9a-zA-Z]/g, "-");
       const cfg = {
-        command: "node",
-        args: [serverPath],
+        command: spec.command,
+        args: spec.args,
         env: {
           MYSQL_HOST: String(c.host || ""), MYSQL_PORT: port, MYSQL_USER: String(c.user || ""), MYSQL_PASS: String(c.password || ""), MYSQL_DB: "",
           ALLOW_INSERT_OPERATION: "false", ALLOW_UPDATE_OPERATION: "false", ALLOW_DELETE_OPERATION: "false", ALLOW_SQLALTER_OPERATION: "false", ALLOW_SQLDROP_OPERATION: "false",
@@ -416,7 +429,7 @@ export const actions = {
     }
     const backup = existsSync(targetFile) ? backupFile(targetFile, "host-sync") : null;
     writeHostConfigAt(targetFile, pi);
-    return { target: targetFile, style: hostFileStyle(targetFile), added, updated, renamed, removed, backup, note: "宿主新会话/重连后生效；口令已写入目标配置（本机明文）" };
+    return { target: targetFile, style: hostFileStyle(targetFile), mysqlSource: spec.source, added, updated, renamed, removed, backup, note: "宿主新会话/重连后生效；口令已写入目标配置（本机明文）" };
   },
   /** 兼容别名：显式同步到 pi（不受当前读写目标影响） */
   "db/sync-pi": (b) => actions["db/sync-target"]({ ...b, targetPath: PI_MCP_FILE }),
