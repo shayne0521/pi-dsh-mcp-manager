@@ -113,6 +113,17 @@ const I18N = {
 		entryActive: "激活",
 		entryRemove: "删除条目",
 		noEntries: "还没有条目。",
+		goAdd: "去新增",
+		goSettings: "去设置",
+		goInventory: "去连接一览",
+		emptyDashTitle: "还没有可展示的状态",
+		emptyDashHint: "连上本地 API 后，这里会汇总需要处理项与各连接域摘要。",
+		emptyDetailTitle: "还没有连接明细",
+		emptyDetailHint: "在「连接一览」为某个 MCP 生成配置界面，或新增数据库连接后，这里会出现可管理的条目。",
+		emptyInvTitle: "当前目标没有 MCP 服务",
+		emptyInvHint: "右上角确认读写目标（pi / DSH）；可新增服务或从 JSON 导入。",
+		emptySearchTitle: "没有匹配的结果",
+		emptySearchHint: "换个关键词，或清空搜索框。",
 		probing: "正在握手（spawn 进程 / HTTP initialize，可能要下包，最长 25 秒）…",
 		probeOk: "连接成功",
 		probeFail: "连接失败",
@@ -270,6 +281,17 @@ const I18N = {
 		entryActive: "Activate",
 		entryRemove: "Remove",
 		noEntries: "No entries yet.",
+		goAdd: "Add",
+		goSettings: "Settings",
+		goInventory: "Connections",
+		emptyDashTitle: "Nothing to show yet",
+		emptyDashHint: "Once the local API is connected, this dashboard summarizes attention items and connection domains.",
+		emptyDetailTitle: "No connection details yet",
+		emptyDetailHint: "Generate a schema for an MCP in Connections, or add a database connection, then manageable entries appear here.",
+		emptyInvTitle: "No MCP servers in current target",
+		emptyInvHint: "Check the read/write target (pi / DSH) top-right; add a server or import from JSON.",
+		emptySearchTitle: "No matching results",
+		emptySearchHint: "Try another keyword or clear the search box.",
 		probing: "Handshaking (spawns the process / HTTP initialize, up to 25s)…",
 		probeOk: "Connected",
 		probeFail: "Failed",
@@ -362,6 +384,22 @@ function btn(label, cls, fn, small = true) {
 	b.type = "button";
 	b.addEventListener("click", () => void fn());
 	return b;
+}
+
+/** 空态组件：图标 + 标题 + 引导 + 可选一键动作 */
+function emptyState(glyph, title, hint, actionLabel, actionFn) {
+	const box = el("div", "empty-state");
+	box.append(el("div", "empty-glyph", glyph));
+	box.append(el("div", "empty-title", title));
+	if (hint) box.append(el("p", "empty-hint", hint));
+	if (actionLabel && actionFn) box.append(btn(actionLabel, "btn-primary", actionFn, false));
+	return box;
+}
+
+function gotoView(view) {
+	S.view = view;
+	S.form = null;
+	renderAll();
 }
 
 /** 行内测试状态胶囊：无状态返回 null；点击展开/收起日志 */
@@ -657,7 +695,7 @@ function renderDash() {
 	const wrap = $("view-dash");
 	wrap.replaceChildren();
 	if (!S.snap) {
-		wrap.append(el("p", "hint", "—"));
+		wrap.append(emptyState("⚡", t("emptyDashTitle"), t("emptyDashHint"), t("goSettings"), () => gotoView("settings")));
 		return;
 	}
 	wrap.append(legendRow());
@@ -769,7 +807,7 @@ function renderDetail() {
 	wrap.replaceChildren();
 	const doms = domainList();
 	if (!doms.length) {
-		wrap.append(el("p", "hint", "—"));
+		wrap.append(emptyState("▤", t("emptyDetailTitle"), t("emptyDetailHint"), t("goInventory"), () => gotoView("inventory")));
 		return;
 	}
 	const bar = el("div", "subtabs");
@@ -1147,9 +1185,17 @@ function renderInventory() {
 	const wrap = $("view-inventory");
 	wrap.replaceChildren();
 	const snap = S.snap;
-	if (!snap) return;
+	if (!snap) {
+		wrap.append(emptyState("🔌", t("emptyInvTitle"), t("emptyInvHint"), t("goSettings"), () => gotoView("settings")));
+		return;
+	}
 
 	if (Array.isArray(snap.hosts) && snap.hosts.length) wrap.append(hostsOverviewCard(snap));
+
+	if (!(snap.servers || []).length) {
+		wrap.append(emptyState("🔌", t("emptyInvTitle"), t("emptyInvHint"), t("goAdd"), () => gotoView("add")));
+		return;
+	}
 
 	const card = el("div", "card");
 	card.append(el("h2", "section-title", t("inventory") + " " + snap.servers.length));
