@@ -1,6 +1,6 @@
-# mcp-manager
+# PiDeck·DSH MCP 管理台
 
-> 面向 **pi** 与 **DSH** 的本地 MCP 连接管理台：一个常驻本地 API + 一个 PiDeck 桌面面板，统一扫描、探活、启停、表单化增删改两个 Agent 宿主的 MCP 连接，并把数据库连接登记表自动同步到当前选中的宿主配置。
+> 基于 **PiDeck** 与 **DSH** 的本地 MCP 管理台：一个常驻本地 API + 一个 PiDeck 桌面面板，统一扫描、探活、启停、表单化增删改两个 Agent 宿主的 MCP 连接，并把数据库连接登记表自动同步到当前选中的宿主配置。
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![Version](https://img.shields.io/badge/version-0.2.0--beta-blue)

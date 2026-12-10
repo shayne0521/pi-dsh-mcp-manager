@@ -10,7 +10,7 @@ const THEME_KEY = "theme_mode";
 
 const I18N = {
 	zh: {
-		title: "MCP 管理台",
+		title: "PiDeck·DSH MCP 管理台",
 		railGroup1: "连接台",
 		railGroup2: "工具",
 		dash: "控制台",
@@ -23,6 +23,9 @@ const I18N = {
 		svcOffline: "服务未启动",
 		svcChecking: "连接中…",
 		svcDenied: "地址被拒",
+		svcAuthFail: "令牌不对",
+		authFailTitle: "服务在线，但令牌不对（不是没启动）",
+		authFailHint: "本地 API 已在运行，只是面板没有有效令牌。到「设置」粘贴 ~/.mcp-manager/api-token.json 的 token 即可。",
 		hostConfig: "宿主配置文件",
 		hostSwitched: "已切换宿主配置文件",
 		reloadBanner: "宿主配置有改动，需宿主重载（/mcp reload 或重启 Agent）才生效。",
@@ -178,7 +181,7 @@ const I18N = {
 		privacy: "数据只走本机 127.0.0.1:8737，不联网、不外发；写配置前自动备份。",
 	},
 	en: {
-		title: "MCP Console",
+		title: "PiDeck·DSH MCP Console",
 		railGroup1: "Console",
 		railGroup2: "Tools",
 		dash: "Dashboard",
@@ -191,6 +194,9 @@ const I18N = {
 		svcOffline: "API offline",
 		svcChecking: "Connecting…",
 		svcDenied: "Address denied",
+		svcAuthFail: "Bad token",
+		authFailTitle: "API is online — the token is wrong",
+		authFailHint: "The local API is running; the panel just lacks a valid token. Paste the token from ~/.mcp-manager/api-token.json in Settings.",
 		hostConfig: "Host config",
 		hostSwitched: "Host config switched",
 		reloadBanner: "Host config changed — reload the agent (/mcp reload or restart) to apply.",
@@ -358,6 +364,8 @@ const S = {
 	query: "",
 	themeMode: "auto",
 	busy: false,
+	lastErr: null,
+	authError: false,
 	editing: null, // {mode:'add'|'edit', name?}
 	probeState: {}, // serverName → "ok"|"fail"
 	probeResults: new Map(),
@@ -524,8 +532,10 @@ async function pingHealth() {
 		const h = await getHealth();
 		S.online = "ok";
 		return h;
-	} catch {
-		S.online = S.online === "ok" ? "error" : "offline";
+	} catch (err) {
+		// health 免鉴权，失败必是连不上（不是 403）；但要把错误带回去区分“没启动”与“其它网络错误”
+		S.online = "offline";
+		S.lastErr = err;
 		return null;
 	}
 }
@@ -533,7 +543,12 @@ async function pingHealth() {
 function renderDot() {
 	const dot = $("svc-dot");
 	dot.dataset.state = S.online === "ok" ? "ok" : S.online === "offline" ? "fail" : S.online === "error" ? "warn" : "unknown";
-	$("svc-text").textContent = S.online === "ok" ? t("svcOnline") : S.online === "offline" ? t("svcOffline") : S.online === "error" ? t("loadFail").trim() : t("svcChecking");
+	$("svc-text").textContent =
+		S.online === "ok" ? t("svcOnline")
+		: S.authError ? t("svcAuthFail")
+		: S.online === "offline" ? t("svcOffline")
+		: S.online === "error" ? t("loadFail").trim()
+		: t("svcChecking");
 }
 
 async function refresh(opts = {}) {
@@ -548,21 +563,25 @@ async function refresh(opts = {}) {
 		}
 		S.snap = await getSnapshot();
 		S.online = "ok";
+		S.authError = false;
 		window.clearTimeout(autoRetry); // 连上了就停掉自动重连
 	} catch (err) {
 		const m = String(err?.message || "");
 		if (m === "__offline__") {
 			S.online = "offline";
+			S.authError = false;
 			scheduleAutoRetry(); // 离线期间每 8 秒自动重试，后端一起来面板就活
+		} else if (err instanceof ApiError && /token|令牌/i.test(m)) {
+			// 服务在跑但令牌不对：不能报“服务未启动”，直接引导到设置页
+			S.online = "error";
+			S.authError = true;
+			S.view = "settings";
+			showStatus(m, "error");
 		} else {
 			S.online = "error";
 			const friendly = friendlyError(err);
-			if (friendly !== null) {
-				showStatus(friendly || m || err, "error");
-				if (err instanceof ApiError && /token|令牌/i.test(m)) S.view = "settings";
-			} else {
-				scheduleAutoRetry();
-			}
+			if (friendly !== null) showStatus(friendly || m || err, "error");
+			else scheduleAutoRetry();
 		}
 	} finally {
 		S.busy = false;
@@ -580,6 +599,13 @@ function renderOfflineCard() {
 	const card = $("offline-card");
 	card.replaceChildren();
 	card.hidden = false;
+	if (S.authError) {
+		// 服务在跑，只是令牌不对——不要误报“服务未启动”
+		card.append(el("div", "offline-title", t("authFailTitle")));
+		card.append(el("p", "offline-note", t("authFailHint")));
+		card.append(btn(t("goSettings"), "btn-primary", () => gotoView("settings"), false));
+		return;
+	}
 	card.append(el("div", "offline-title", t("offlineTitle")));
 	card.append(el("p", "offline-note", t("offlineSteps")));
 	card.append(el("code", "offline-cmd", t("offlineCmdA")));
@@ -680,7 +706,7 @@ function renderAll() {
 	renderDot();
 	renderHead();
 	renderRail();
-	if (S.online === "offline") renderOfflineCard();
+	if (S.online === "offline" || S.authError) renderOfflineCard();
 	for (const v of ["dash", "detail", "inventory", "add", "settings"]) $("view-" + v).hidden = S.view !== v;
 	if (S.view === "dash") renderDash();
 	if (S.view === "detail") renderDetail();

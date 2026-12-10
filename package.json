@@ -1,7 +1,7 @@
 {
-  "name": "mcp-manager",
+  "name": "pideck-dsh-mcp-console",
   "version": "0.2.0-beta",
-  "description": "MCP 连接管理台：面向 pi 与 DSH 的本地 MCP 配置中心 + PiDeck 桌面面板，扫描/探活/启停/表单化增删改，数据库登记表自动同步到当前宿主",
+  "description": "基于 PiDeck 与 DSH 的 MCP 管理台：常驻本地 API + PiDeck 桌面面板，统一扫描/探活/启停/表单化管理 pi 与 DSH 的 MCP 连接，数据库登记表自动同步到当前宿主",
   "license": "MIT",
   "type": "module",
   "private": true,
