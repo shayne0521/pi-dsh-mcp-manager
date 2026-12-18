@@ -114,6 +114,13 @@ const I18N = {
 		testProbe: "探活",
 		lastProbe: "上次探活",
 		entryActive: "激活",
+		entryDisable: "关闭",
+		entryHostOn: "宿主开关：已启用",
+		entryHostOff: "宿主开关：已关闭",
+		entryHostMissing: "未同步到宿主",
+		entryToggleDone: "{name} → {state}",
+		toggleOn: "已启用",
+		toggleOff: "已关闭",
 		entryRemove: "删除条目",
 		noEntries: "还没有条目。",
 		goAdd: "去新增",
@@ -285,6 +292,13 @@ const I18N = {
 		testProbe: "Probe",
 		lastProbe: "last probe",
 		entryActive: "Activate",
+		entryDisable: "Disable",
+		entryHostOn: "Host switch: on",
+		entryHostOff: "Host switch: off",
+		entryHostMissing: "Not synced to host",
+		entryToggleDone: "{name} → {state}",
+		toggleOn: "enabled",
+		toggleOff: "disabled",
 		entryRemove: "Remove",
 		noEntries: "No entries yet.",
 		goAdd: "Add",
@@ -647,9 +661,9 @@ function renderHead() {
 	}
 }
 
-function shortPath(p) {
+function shortPath(p, max = 44) {
 	const s = String(p || "");
-	return s.length > 44 ? "…" + s.slice(-42) : s;
+	return s.length > max ? "…" + s.slice(-(max - 2)) : s;
 }
 
 function attentionItems() {
@@ -1009,13 +1023,19 @@ function renderAdapterDomain(wrap, d) {
 	const tbl = tableShell([{ label: t("colService"), cls: "col-main" }, { label: t("colSource"), cls: "col-src" }, { label: t("colOps"), cls: "col-ops" }]);
 	for (const e of a.entries || []) {
 		if (!matchQuery(e)) continue;
+		const isMysql = a.name === "mysql";
 		const key = e[a.unique || "name"];
 		const row = el("div", "tbl-row");
 		const main = el("div", "col-main");
 		const nm = el("div", "row-name");
-		nm.append(el("span", "dot row-dot " + (key === a.active ? "ok" : "")));
+		const hostOn = isMysql ? e.hostEnabled === true : key === a.active;
+		nm.append(el("span", "dot row-dot " + (hostOn ? "ok" : "")));
 		nm.append(el("span", "", String(key ?? "?")));
-		if (key === a.active) nm.append(el("span", "badge b-hot", t("activeTag")));
+		if (hostOn) nm.append(el("span", "badge b-hot", t("activeTag")));
+		if (isMysql) {
+			const stTxt = e.hostEnabled === null || e.hostEnabled === undefined ? t("entryHostMissing") : e.hostEnabled ? t("entryHostOn") : t("entryHostOff");
+			nm.append(el("span", "badge " + (e.hostEnabled ? "b-hot" : e.hostEnabled === false ? "b-off" : "b-draft"), stTxt));
+		}
 		main.append(nm);
 		const extras = listFields.filter((f) => f !== (a.unique || "name")).map((f) => `${f}: ${e[f] ?? ""}`).filter((x) => !/: $/.test(x));
 		if (extras.length) main.append(el("span", "row-sub mono", extras.join(" · ")));
@@ -1025,7 +1045,19 @@ function renderAdapterDomain(wrap, d) {
 		src.append(el("span", "row-sub", String(e.description || "")));
 		row.append(src);
 		const ops = el("div", "col-ops");
-		if (a.activeField && key !== a.active) ops.append(btn(t("entryActive"), "btn-outline", () => act("adapter/entry-activate", { adapter: a.name, name: key })));
+		if (isMysql) {
+			const on = e.hostEnabled === true;
+			ops.append(btn(on ? t("entryDisable") : t("entryActive"), on ? "btn-ghost" : "btn-outline", async () => {
+				try {
+					const r = await callAction("adapter/entry-toggle", { adapter: "mysql", name: key, enabled: !on });
+					showStatus(t("entryToggleDone", { name: key, state: r.enabled ? t("toggleOn") : t("toggleOff") }) + " · " + shortPath(r.target, 40), "ok");
+					await refresh({ skipHealth: true });
+				} catch (err) {
+					showStatus(errMsg(err), "error");
+				}
+				renderAll();
+			}));
+		} else if (a.activeField && key !== a.active) ops.append(btn(t("entryActive"), "btn-outline", () => act("adapter/entry-activate", { adapter: a.name, name: key })));
 		if (a.testable) {
 			const tk = "ad:" + a.name + "|" + key;
 			const chip = testChipEl(tk);

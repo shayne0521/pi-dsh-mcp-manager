@@ -110,6 +110,18 @@ function findAdapter(name) {
   return a;
 }
 
+/** 在宿主 mcpServers 里找出某个数据库条目对应的服务名（serverName > host+port 匹配 > mysql-<host>-<port>） */
+function findEntryServerKey(servers, entry) {
+  const wanted = /^[A-Za-z0-9_-]{1,60}$/.test(String(entry.serverName || "")) ? String(entry.serverName) : null;
+  if (wanted && servers[wanted]) return wanted;
+  const byHost = Object.entries(servers || {}).find(([, e]) => e?.env && String(e.env.MYSQL_HOST) === String(entry.host) && String(e.env.MYSQL_PORT || "3306") === String(entry.port || 3306));
+  if (byHost) return byHost[0];
+  const slug = String(entry.host || "").replace(/[^0-9a-zA-Z]/g, "-");
+  const fallback = `mysql-${slug}-${entry.port || 3306}`;
+  if (servers?.[fallback]) return fallback;
+  return null;
+}
+
 /** 自动同步开关（服务端 state.json，默认开）：mysql 登记表增删改后自动对齐 pi */
 function autoSyncEnabled() {
   try {
@@ -416,6 +428,9 @@ export const actions = {
         } else updated.push(key);
         pi.mcpServers[desired] = merged;
       } else {
+        // 新同步条目默认关闭，仅登记表 active 指向的那一条默认开启（激活按钮即宿主开关）
+        if (raw.active && c.name === raw.active) delete cfg.enabled;
+        else cfg.enabled = false;
         pi.mcpServers[desired] = cfg;
         added.push(desired);
       }
@@ -425,8 +440,9 @@ export const actions = {
       for (const [k, e] of Object.entries(pi.mcpServers)) {
         if (used.has(k) || !e || typeof e !== "object") continue;
         const synced = e.env && e.env.MYSQL_HOST && (String(e.description || "").startsWith("MySQL 只读") || e.env.ALLOW_INSERT_OPERATION === "false");
+        if (!synced) continue; // 非本工具同步生成的条目（如 chrome-devtools）不动
         const still = list.some((c) => String(c.host) === String(e.env.MYSQL_HOST) && String(c.port || 3306) === String(e.env.MYSQL_PORT || 3306));
-        if (synced && !still) {
+        if (!still) {
           delete pi.mcpServers[k];
           removed.push(k);
         }
@@ -455,9 +471,24 @@ export const actions = {
   /* ---------------- 全量快照 ---------------- */
   snapshot: () => {
     const snap = snapshot();
+    const adapters = adaptersPayload();
+    // 给 mysql 条目附上“当前读写目标”里的真实开关状态（hostEnabled/hostServer）
+    try {
+      const hostServers = readHostConfigAt(getHostConfigPath()).mcpServers || {};
+      for (const a of adapters.adapters || []) {
+        if (a.name !== "mysql") continue;
+        for (const e of a.entries || []) {
+          const key = findEntryServerKey(hostServers, e);
+          e.hostServer = key;
+          e.hostEnabled = key ? hostServers[key].enabled !== false : null;
+        }
+      }
+    } catch {
+      /* 读宿主失败不影响快照 */
+    }
     return {
       ...snap,
-      adapters: adaptersPayload(),
+      adapters,
       hosts: scanHosts(),
       autoSyncToPi: autoSyncEnabled(),
       api: { hostConfigPath: getHostConfigPath(), candidates: hostConfigCandidates(), scan: scanSources() },
@@ -483,6 +514,36 @@ export const actions = {
   "adapter/entry-activate": (b) => {
     const a = findAdapter(b.adapter);
     return withAutoSync(a, activateAdapterEntry(a, b.name));
+  },
+  /** mysql 条目开关：直接切“当前读写目标”宿主配置里对应 MCP 的 enabled（pi 只动 pi，DSH 只动 DSH） */
+  "adapter/entry-toggle": (b) => {
+    const a = findAdapter(b.adapter);
+    if (a.name !== "mysql") throw new Error("仅 mysql 连接支持宿主开关切换");
+    const name = assertName(b.name);
+    const raw = readJson(DB_REGISTRY_PATH, { connections: {} });
+    const entry = raw.connections?.[name];
+    if (!entry) throw new Error(`未找到数据库连接：${name}`);
+    const targetFile = resolveHostFile(b);
+    // 先对齐一次，保证目标宿主里存在对应服务（新条目/刚切目标时）
+    const sync = actions["db/sync-target"]({ targetPath: targetFile });
+    const host = readHostConfigAt(targetFile);
+    const servers = host.mcpServers || {};
+    const key = findEntryServerKey(servers, entry);
+    if (!key) throw new Error("目标宿主配置里找不到对应的 MySQL 服务");
+    const curEnabled = servers[key].enabled !== false;
+    const enabled = b.enabled !== undefined ? Boolean(b.enabled) : !curEnabled;
+    if (enabled) delete servers[key].enabled;
+    else servers[key].enabled = false;
+    const backup = existsSync(targetFile) ? backupFile(targetFile, "host-toggle") : null;
+    writeHostConfigAt(targetFile, host);
+    if (enabled) {
+      raw.active = name;
+      writeJson(DB_REGISTRY_PATH, raw);
+    } else if (raw.active === name) {
+      raw.active = null;
+      writeJson(DB_REGISTRY_PATH, raw);
+    }
+    return { name, serverKey: key, enabled, target: targetFile, style: hostFileStyle(targetFile), backup, sync };
   },
   "adapter/entry-test": async (b) => testAdapterEntry(findAdapter(b.adapter), b.entry || {}),
 };

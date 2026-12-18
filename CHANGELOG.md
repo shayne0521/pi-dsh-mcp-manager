@@ -2,6 +2,18 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.2.1-beta] - 2026-12-02
+
+### 新增
+- **数据库连接行“激活/关闭”直接关联宿主 MCP 开关**：点“激活”→ 当前读写目标宿主配置里对应 MySQL 服务的 `enabled` 打开；点“关闭”→ 关闭；按钮随真实开关状态切换（已启用显示“关闭”）
+- **按目标宿主挂钩**：当前目标=pi 只改 `~/.pi/agent/mcp.json`，目标=DSH 只改 `~/.dsh/storages/mcp_connector.json`，互不影响
+- 条目行增加宿主开关徽章（已启用/已关闭/未同步到宿主）
+- 新同步条目默认关闭，仅登记表 active 那一条默认开启；点“激活”才打开
+
+### 修复
+- `db/sync-target` prune 循环在宿主里存在无 env 服务（如 chrome-devtools）时报 `MYSQL_HOST` 错
+- 面板 `shortPath` 支持自定义截断长度
+
 ## [0.2.0-beta] - 2026-12-02
 
 ### 改进（界面视觉与空态）

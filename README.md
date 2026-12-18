@@ -3,10 +3,10 @@
 > 基于 **PiDeck** 与 **DSH** 的本地 MCP 管理台：一个常驻本地 API + 一个 PiDeck 桌面面板，统一扫描、探活、启停、表单化增删改两个 Agent 宿主的 MCP 连接，并把数据库连接登记表自动同步到当前选中的宿主配置。
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-![Version](https://img.shields.io/badge/version-0.2.0--beta-blue)
+![Version](https://img.shields.io/badge/version-0.2.1--beta-blue)
 ![Node](https://img.shields.io/badge/node-%3E%3D18-green)
 
-> **0.2.0-beta**：功能可用，界面与交互仍在打磨，按 0.x 迭代。
+> **0.2.1-beta**：功能可用，界面与交互仍在打磨，按 0.x 迭代。
 
 ---
 
@@ -99,9 +99,11 @@ PiDeck → 设置 → PiDeck 插件：
 ## 数据库连接与自动同步
 
 1. 连接明细 → 数据库连接 → 新增条目（host / port / 只读账号 / 密码，可选「服务名」）。
-2. 保存即触发自动同步（默认开，设置页可关）：在**当前读写目标**生成/更新对应 `mysql-*` 服务。
-3. 同步规则：同 host+port 认旧条目更新；目标自身 `enabled` 优先；登记表已删的同步条目会被清除；写前备份。
-4. 生成的 MySQL 服务**三重只读锁**：只读账号 + 多库模式（`MYSQL_DB` 留空）+ `ALLOW_INSERT/UPDATE/DELETE/SQLALTER/SQLDROP` 全 `false`。
+2. 保存即触发自动同步（默认开，设置页可关）：在**当前读写目标**生成/更新对应 `mysql-*` 服务；新条目默认**关闭**，只有登记表 active 那条默认开启。
+3. **激活/关闭按钮就是宿主 MCP 开关**：点「激活」→ 把当前目标宿主配置里对应服务的 `enabled` 打开；点「关闭」→ 关闭。条目行会显示宿主开关徽章（已启用/已关闭/未同步到宿主）。
+4. **严格按目标宿主挂钩**：当前读写目标 = pi 时只改 `~/.pi/agent/mcp.json`，= DSH 时只改 `~/.dsh/storages/mcp_connector.json`，互不影响。
+5. 同步规则：同 host+port 认旧条目更新；目标自身 `enabled` 优先；登记表已删的同步条目会被清除；写前备份。
+6. 生成的 MySQL 服务**三重只读锁**：只读账号 + 多库模式（`MYSQL_DB` 留空）+ `ALLOW_INSERT/UPDATE/DELETE/SQLALTER/SQLDROP` 全 `false`。
 
 「同步到当前目标」按钮可随时手动全量对账。
 
