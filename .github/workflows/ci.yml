@@ -24,9 +24,9 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: npm install --no-audit --no-fund
-      - name: 语法检查 + 面板沙箱冒烟
+      - name: 语法检查 + API 沙箱冒烟（含 stdio 探活）
         run: npm run check
-      - name: 服务可启动（stdio 立即退出即算通过）
-        run: node -e "const{spawn}=require('child_process');const p=spawn(process.execPath,['src/hub-server.mjs'],{stdio:['pipe','pipe','inherit']});p.on('exit',c=>process.exit(c===0||c===null?0:1));setTimeout(()=>{p.kill();process.exit(0)},1500)"
+      - name: api-server 可启动并通过 health/snapshot 鉴权
+        run: node scripts/ci-smoke.mjs
       - name: JSON 清单可解析
-        run: node -e "['package.json','.mcp.json','.qoder-plugin/plugin.json','examples/adapters/webhook.adapter.json','examples/adapters/webhook.entries.json'].forEach(f=>JSON.parse(require('fs').readFileSync(f,'utf8')))"
+        run: node -e "['package.json','pideck-plugin/pideck-plugin.json','examples/adapters/webhook.adapter.json','examples/adapters/webhook.entries.json'].forEach(f=>JSON.parse(require('fs').readFileSync(f,'utf8')))"
