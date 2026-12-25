@@ -19,7 +19,7 @@ import { actions } from "./actions.mjs";
 import { DATA_HOME, getHostConfigPath, readDbRegistry } from "./registry.mjs";
 import { fileURLToPath } from "node:url";
 
-const VERSION = "0.2.2";
+const VERSION = "0.2.2-beta";
 const argv = process.argv.slice(2);
 const argOf = (flag, def) => {
   const i = argv.indexOf(flag);
