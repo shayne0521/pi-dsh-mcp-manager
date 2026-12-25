@@ -28,6 +28,7 @@
 	--mm-border: var(--color-border-default, rgba(13, 13, 13, 0.13));
 	--mm-border-subtle: var(--color-border-subtle, rgba(13, 13, 13, 0.1));
 	--mm-accent: var(--color-accent, #18181b);
+	--mm-accent-fg: var(--color-text-inverse, #ffffff);
 	--mm-accent-soft: var(--color-accent-soft, #e5e7eb);
 	--mm-danger: var(--color-danger, #b42318);
 	--mm-success: var(--color-success, #14703a);
@@ -35,54 +36,80 @@
 	--mm-info: #0369a1;
 }
 
-/* 强制暗色：蓝灰层级，不纯黑 */
+/* 强制暗色：抬高底色、压低对比，避免纯黑+白字刺眼 */
 html[data-theme="dark"] {
-	--mm-bg-app: #16161b;
-	--mm-bg-panel: #1e1e24;
-	--mm-bg-input: #24242b;
-	--mm-bg-muted: #26262e;
-	--mm-bg-hover: #2f2f38;
-	--mm-text-1: #e8e8ee;
-	--mm-text-2: #c0c0ca;
-	--mm-text-3: #94949f;
-	--mm-text-faint: #6f6f7a;
-	--mm-border: rgba(235, 235, 245, 0.17);
-	--mm-border-subtle: rgba(235, 235, 245, 0.11);
-	--mm-accent: #e8e8ee;
-	--mm-accent-soft: #30303a;
-	--mm-danger: #f0736a;
-	--mm-success: #4ac67f;
-	--mm-warn: #e0a458;
-	--mm-info: #6cb6dd;
+	--mm-bg-app: #1b1c21;
+	--mm-bg-panel: #23242a;
+	--mm-bg-input: #282a31;
+	--mm-bg-muted: #2a2c34;
+	--mm-bg-hover: #32343d;
+	--mm-text-1: #d5d5dd;
+	--mm-text-2: #b1b1bc;
+	--mm-text-3: #8b8b97;
+	--mm-text-faint: #6c6c77;
+	--mm-border: rgba(215, 215, 235, 0.14);
+	--mm-border-subtle: rgba(215, 215, 235, 0.09);
+	--mm-accent: #cbcbd6;
+	--mm-accent-fg: #1b1c21;
+	--mm-accent-soft: #34363f;
+	--mm-danger: #d78d85;
+	--mm-success: #82b992;
+	--mm-warn: #cca163;
+	--mm-info: #7fa5c0;
 }
 
-/* 终端 / 类 pi 风：等宽字体 + 墨绿强调 + 深石板底 */
+/* 终端 / 类 pi 风：等宽字体 + 鼠尾草绿（去荧光）+ 柔和深蓝灰底 */
 html[data-theme="terminal"] {
 	--mm-sans: var(--font-family-mono, "Cascadia Mono", Consolas, "JetBrains Mono", ui-monospace, monospace);
-	--mm-bg-app: #10151b;
-	--mm-bg-panel: #171d26;
-	--mm-bg-input: #1b2230;
-	--mm-bg-muted: #1f2733;
-	--mm-bg-hover: #27313f;
-	--mm-text-1: #dbe6f0;
-	--mm-text-2: #a9b8c8;
-	--mm-text-3: #8292a4;
-	--mm-text-faint: #5f6f81;
-	--mm-border: rgba(150, 180, 210, 0.2);
-	--mm-border-subtle: rgba(150, 180, 210, 0.13);
-	--mm-accent: #46d68f;
-	--mm-accent-soft: #1c3a2c;
-	--mm-danger: #ef7d72;
-	--mm-success: #46d68f;
-	--mm-warn: #e6b566;
-	--mm-info: #6cc3e8;
+	--mm-bg-app: #171c22;
+	--mm-bg-panel: #1e252d;
+	--mm-bg-input: #232b34;
+	--mm-bg-muted: #262f39;
+	--mm-bg-hover: #2e3843;
+	--mm-text-1: #ccd6de;
+	--mm-text-2: #a2aeb9;
+	--mm-text-3: #7f8994;
+	--mm-text-faint: #626b75;
+	--mm-border: rgba(160, 180, 200, 0.16);
+	--mm-border-subtle: rgba(160, 180, 200, 0.1);
+	--mm-accent: #8ac5a4;
+	--mm-accent-fg: #14191e;
+	--mm-accent-soft: #2a3a33;
+	--mm-danger: #d69d94;
+	--mm-success: #8ac5a4;
+	--mm-warn: #d3b178;
+	--mm-info: #85b3cd;
 	--mm-radius-sm: 4px;
 	--mm-radius-md: 5px;
 	--mm-radius-lg: 6px;
 	--mm-radius-xl: 8px;
 }
+
+/* 护眼暖调：低饱和米黄纸底 + 橄榄绿强调，长时间看不累 */
+html[data-theme="eyecare"] {
+	--mm-bg-app: #f2ecdd;
+	--mm-bg-panel: #f9f4e7;
+	--mm-bg-input: #fdf9ee;
+	--mm-bg-muted: #ebe3d1;
+	--mm-bg-hover: #e3dac5;
+	--mm-text-1: #4b4535;
+	--mm-text-2: #605848;
+	--mm-text-3: #7c7360;
+	--mm-text-faint: #9b9280;
+	--mm-border: rgba(95, 84, 62, 0.22);
+	--mm-border-subtle: rgba(95, 84, 62, 0.14);
+	--mm-accent: #6f8460;
+	--mm-accent-fg: #f8f4e8;
+	--mm-accent-soft: #dde5d1;
+	--mm-danger: #b4695a;
+	--mm-success: #5f8055;
+	--mm-warn: #a87f42;
+	--mm-info: #5d8095;
+}
 html[data-theme="terminal"] .page-title, html[data-theme="terminal"] .server-name, html[data-theme="terminal"] .card-title { letter-spacing: 0.02em; }
-html[data-theme="terminal"] .badge { border: 1px solid var(--mm-border-subtle); }
+html[data-theme="terminal"] .badge, html[data-theme="eyecare"] .badge { border: 1px solid var(--mm-border-subtle); }
+/* 护眼主题下适当加重字重对比，补偿低对比背景 */
+html[data-theme="eyecare"] .row-name, html[data-theme="eyecare"] .card-title { font-weight: 600; }
 
 * { box-sizing: border-box; }
 /* hidden 属性必须能盖过任何 display 类规则（页签互斥的关键） */
@@ -111,8 +138,8 @@ body { margin: 0; background: var(--mm-bg-app); color: var(--mm-text-1); font-fa
 	font: inherit; font-size: var(--mm-fs-control); cursor: pointer; white-space: nowrap;
 }
 .btn:hover { background: var(--mm-bg-hover); }
-.btn-primary { background: var(--mm-accent); color: var(--mm-bg-panel); border-color: var(--mm-accent); }
-.btn-primary:hover { filter: brightness(0.94); background: var(--mm-accent); }
+.btn-primary { background: var(--mm-accent); color: var(--mm-accent-fg); border-color: var(--mm-accent); }
+.btn-primary:hover { filter: brightness(0.95); background: var(--mm-accent); }
 .btn-outline { background: transparent; }
 .btn-ghost { border-color: transparent; background: transparent; color: var(--mm-text-2); }
 .btn-ghost:hover { background: var(--mm-bg-hover); }

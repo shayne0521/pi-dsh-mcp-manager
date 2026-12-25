@@ -173,6 +173,7 @@ const I18N = {
 		themeLight: "亮色",
 		themeDark: "暗色",
 		themeTerminal: "终端风格（类 pi）",
+		themeEyecare: "护眼暖调（低对比）",
 		settingTokenTitle: "API 访问令牌",
 		settingTokenHint: "在文件资源管理器地址栏粘贴 %USERPROFILE%\\.mcp-manager 回车，用记事本打开 api-token.json；把 token 值（或整段文件内容）粘进这里保存即可。留空 = 服务端未启用鉴权（--no-token）。",
 		settingTokenSave: "保存令牌",
@@ -351,6 +352,7 @@ const I18N = {
 		themeLight: "Light",
 		themeDark: "Dark",
 		themeTerminal: "Terminal (pi-like)",
+		themeEyecare: "Eye-care (warm, low contrast)",
 		settingTokenTitle: "API token",
 		settingTokenHint: "Paste %USERPROFILE%\\.mcp-manager into Explorer's address bar, open api-token.json in Notepad; paste the token value (or the whole file) here. Empty = server started with --no-token.",
 		settingTokenSave: "Save token",
@@ -526,7 +528,7 @@ function showStatus(msg, kind) {
 /* ---------------- 主题 ---------------- */
 
 function applyTheme(mode) {
-	S.themeMode = ["light", "dark", "terminal"].includes(mode) ? mode : "auto";
+	S.themeMode = ["light", "dark", "terminal", "eyecare"].includes(mode) ? mode : "auto";
 	if (S.themeMode === "auto") delete document.documentElement.dataset.theme;
 	else document.documentElement.dataset.theme = S.themeMode;
 }
@@ -1656,7 +1658,7 @@ function renderSettings() {
 	const themeCard = el("div", "card");
 	themeCard.append(el("h2", "card-title", t("settingThemeTitle")));
 	const themeSel = el("select", "input select");
-	for (const [v, label] of [["auto", t("themeAuto")], ["light", t("themeLight")], ["dark", t("themeDark")], ["terminal", t("themeTerminal")]]) {
+	for (const [v, label] of [["auto", t("themeAuto")], ["light", t("themeLight")], ["dark", t("themeDark")], ["terminal", t("themeTerminal")], ["eyecare", t("themeEyecare")]]) {
 		const opt = document.createElement("option");
 		opt.value = v;
 		opt.textContent = label;

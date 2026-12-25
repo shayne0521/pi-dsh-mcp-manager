@@ -3,10 +3,10 @@
 > 基于 **PiDeck** 与 **DSH** 的本地 MCP 管理台：一个常驻本地 API + 一个 PiDeck 桌面面板，统一扫描、探活、启停、表单化增删改两个 Agent 宿主的 MCP 连接，并把数据库连接登记表自动同步到当前选中的宿主配置。
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-![Version](https://img.shields.io/badge/version-0.2.1--beta-blue)
+![Version](https://img.shields.io/badge/version-0.2.2-blue)
 ![Node](https://img.shields.io/badge/node-%3E%3D18-green)
 
-> **0.2.1-beta**：功能可用，界面与交互仍在打磨，按 0.x 迭代。
+> **0.2.2**：功能可用，界面与交互仍在打磨，按 0.x 迭代。
 
 ---
 
@@ -18,7 +18,7 @@
 - **表单化增删改**：新增/编辑/删除 MCP 服务，支持 JSON 批量导入；删除两步确认。
 - **数据库连接登记表**：schema 驱动表单管理 MySQL/MariaDB 只读连接，可测试连通性。
 - **自动同步**：数据库连接增删改后，自动全量对齐到当前读写目标（增/改/改名/删孤儿），生成的 MySQL 服务三重只读锁。
-- **桌面面板**：PiDeck 宿主插件，打开即连本机 API，无需经过 Agent 会话；四套外观（跟随/亮/暗/终端风）。
+- **桌面面板**：PiDeck 宿主插件，打开即连本机 API，无需经过 Agent 会话；五套外观（跟随 / 亮 / 暗 / 终端风 / 护眼暖调）。
 
 ## 环境要求
 
